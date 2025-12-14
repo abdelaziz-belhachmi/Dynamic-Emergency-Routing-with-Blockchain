@@ -154,22 +154,37 @@ function EmergencyPanel({ vehicles, emergencies, onDeclareEmergency, onSimulateA
             />
             <Box sx={{ display: 'flex', gap: 2 }}>
               <TextField
-                type="number"
-                label="Destination Row"
-                value={newEmergency.destinationRow}
-                onChange={(e) => setNewEmergency({ ...newEmergency, destinationRow: parseInt(e.target.value) })}
-                inputProps={{ min: 0, max: 9 }}
-                fullWidth
-              />
-              <TextField
-                type="number"
-                label="Destination Col"
+                select
+                label="Destination X (Column)"
                 value={newEmergency.destinationCol}
                 onChange={(e) => setNewEmergency({ ...newEmergency, destinationCol: parseInt(e.target.value) })}
-                inputProps={{ min: 0, max: 9 }}
                 fullWidth
-              />
+                helperText="Left=0 → Right=12"
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((val) => (
+                  <MenuItem key={val} value={val}>
+                    {val} {val === 0 ? '(Left)' : val === 12 ? '(Right)' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label="Destination Y (Row)"
+                value={newEmergency.destinationRow}
+                onChange={(e) => setNewEmergency({ ...newEmergency, destinationRow: parseInt(e.target.value) })}
+                fullWidth
+                helperText="Top=0 → Bottom=4"
+              >
+                {[0, 1, 2, 3, 4].map((val) => (
+                  <MenuItem key={val} value={val}>
+                    {val} {val === 0 ? '(Top)' : val === 4 ? '(Bottom)' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Box>
+            <Typography variant="caption" color="text.secondary">
+              💡 Tip: X moves left-right, Y moves top-bottom on the map
+            </Typography>
           </Box>
         </DialogContent>
         <DialogActions>

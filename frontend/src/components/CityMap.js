@@ -1,570 +1,563 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import SpeedIcon from '@mui/icons-material/Speed';
 
-const GRID_ROWS = 15;
-const GRID_COLS = 25;
-const CELL_SIZE = 32;
+// Map dimensions
+const MAP_WIDTH = 1400;
+const MAP_HEIGHT = 560;
+const ROAD_WIDTH = 32;
+const VEHICLE_SIZE = 28;
 
-const vehicleIcons = {
-  NORMAL: '🚗',
-  AMBULANCE: '🚑',
-  FIRE: '🚒',
-  POLICE: '🚓',
+// Grid-based road system - evenly spaced
+const GRID_SPACING = 100;
+const COLS = 14;
+const ROWS = 5;
+
+// Road positions (intersections)
+const HORIZONTAL_ROADS = [100, 200, 300, 400, 500];
+const VERTICAL_ROADS = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300];
+
+// Buildings - placed in grid cells BETWEEN intersections
+const BUILDINGS = [
+  { id: 'hospital', name: 'Hôpital', icon: '🏥', cellX: 1.5, cellY: 0.5, color: '#ff6b6b' },
+  { id: 'firestation', name: 'Caserne', icon: '🚒', cellX: 11.5, cellY: 0.5, color: '#feca57' },
+  { id: 'police', name: 'Police', icon: '🚔', cellX: 11.5, cellY: 3.5, color: '#a29bfe' },
+  { id: 'citycenter', name: 'Mairie', icon: '🏛️', cellX: 6.5, cellY: 2.5, color: '#74b9ff' },
+  { id: 'school', name: 'École', icon: '🏫', cellX: 3.5, cellY: 0.5, color: '#81ecec' },
+  { id: 'mall', name: 'Centre Commercial', icon: '🏬', cellX: 8.5, cellY: 3.5, color: '#fdcb6e' },
+  { id: 'park', name: 'Parc', icon: '🌳', cellX: 4.5, cellY: 2.5, color: '#00b894' },
+  { id: 'stadium', name: 'Stade', icon: '🏟️', cellX: 9.5, cellY: 1.5, color: '#6c5ce7' },
+];
+
+// Convert cell position to pixel position (center of cell)
+const cellToPixel = (cellX, cellY) => ({
+  x: (cellX + 0.5) * GRID_SPACING,
+  y: (cellY + 0.5) * GRID_SPACING,
+});
+
+// Get a random intersection
+const getRandomIntersection = () => {
+  const x = VERTICAL_ROADS[Math.floor(Math.random() * VERTICAL_ROADS.length)];
+  const y = HORIZONTAL_ROADS[Math.floor(Math.random() * HORIZONTAL_ROADS.length)];
+  return { x, y };
 };
 
-const vehicleColors = {
-  NORMAL: '#74b9ff',
-  AMBULANCE: '#ff6b6b',
-  FIRE: '#feca57',
-  POLICE: '#a29bfe',
-};
-
-const statusColors = {
-  FREE: '#2d3436',
-  RESERVED: '#e17055',
-  PLANNED: '#4a5568',
-};
-
-// Calculate route between two points avoiding blocked segments
-const calculateRoute = (start, end, blockedSegments = new Set()) => {
-  if (!start || !end) return [];
+// Find nearest intersection to a point
+const snapToIntersection = (x, y) => {
+  let nearestX = VERTICAL_ROADS[0];
+  let nearestY = HORIZONTAL_ROADS[0];
+  let minDistX = Infinity;
+  let minDistY = Infinity;
   
-  const route = [];
-  let current = { row: start.row, col: start.col };
-  route.push({ ...current });
-
-  let iterations = 0;
-  const maxIterations = GRID_ROWS * GRID_COLS;
-
-  while ((current.row !== end.row || current.col !== end.col) && iterations < maxIterations) {
-    iterations++;
-    let nextPos = null;
-    const possibleMoves = [];
-    
-    // Prioritize moves toward destination
-    if (current.col < end.col) possibleMoves.push({ row: current.row, col: current.col + 1, priority: 1 });
-    if (current.col > end.col) possibleMoves.push({ row: current.row, col: current.col - 1, priority: 1 });
-    if (current.row < end.row) possibleMoves.push({ row: current.row + 1, col: current.col, priority: 2 });
-    if (current.row > end.row) possibleMoves.push({ row: current.row - 1, col: current.col, priority: 2 });
-    
-    possibleMoves.sort((a, b) => a.priority - b.priority);
-    
-    for (const move of possibleMoves) {
-      const segId = `SEG_${move.row}_${move.col}`;
-      if (!blockedSegments.has(segId) && 
-          move.row >= 0 && move.row < GRID_ROWS && 
-          move.col >= 0 && move.col < GRID_COLS) {
-        nextPos = move;
-        break;
-      }
+  VERTICAL_ROADS.forEach(vx => {
+    if (Math.abs(vx - x) < minDistX) {
+      minDistX = Math.abs(vx - x);
+      nearestX = vx;
     }
-    
-    // Try alternates if blocked
-    if (!nextPos) {
-      const alternates = [
-        { row: current.row, col: current.col + 1 },
-        { row: current.row, col: current.col - 1 },
-        { row: current.row + 1, col: current.col },
-        { row: current.row - 1, col: current.col },
-      ].filter(p => 
-        p.row >= 0 && p.row < GRID_ROWS && 
-        p.col >= 0 && p.col < GRID_COLS &&
-        !blockedSegments.has(`SEG_${p.row}_${p.col}`) &&
-        !route.some(r => r.row === p.row && r.col === p.col)
-      );
-      
-      if (alternates.length > 0) nextPos = alternates[0];
-      else break;
+  });
+  
+  HORIZONTAL_ROADS.forEach(hy => {
+    if (Math.abs(hy - y) < minDistY) {
+      minDistY = Math.abs(hy - y);
+      nearestY = hy;
     }
-    
-    if (nextPos) {
-      current = { row: nextPos.row, col: nextPos.col };
-      route.push({ ...current });
+  });
+  
+  return { x: nearestX, y: nearestY };
+};
+
+// Calculate step-by-step path on roads
+const calculatePath = (start, end) => {
+  const startSnap = snapToIntersection(start.x, start.y);
+  const endSnap = snapToIntersection(end.x, end.y);
+  
+  const path = [];
+  let currentX = startSnap.x;
+  let currentY = startSnap.y;
+  
+  // First move horizontally, then vertically (simple L-shaped path)
+  // Move horizontally
+  while (currentX !== endSnap.x) {
+    if (currentX < endSnap.x) {
+      currentX += GRID_SPACING;
     } else {
-      break;
+      currentX -= GRID_SPACING;
+    }
+    // Make sure we stay on valid roads
+    if (VERTICAL_ROADS.includes(currentX)) {
+      path.push({ x: currentX, y: currentY });
     }
   }
   
-  return route;
+  // Move vertically
+  while (currentY !== endSnap.y) {
+    if (currentY < endSnap.y) {
+      currentY += GRID_SPACING;
+    } else {
+      currentY -= GRID_SPACING;
+    }
+    // Make sure we stay on valid roads
+    if (HORIZONTAL_ROADS.includes(currentY)) {
+      path.push({ x: currentX, y: currentY });
+    }
+  }
+  
+  return path;
 };
 
-// Generate random destination
-const getRandomDestination = (currentPos) => {
-  let dest;
-  do {
-    dest = {
-      row: Math.floor(Math.random() * GRID_ROWS),
-      col: Math.floor(Math.random() * GRID_COLS),
-    };
-  } while (Math.abs(dest.row - currentPos.row) < 5 && Math.abs(dest.col - currentPos.col) < 5);
-  return dest;
+// Vehicle component
+const Vehicle = ({ vehicle, isEmergency, speed }) => {
+  const icons = {
+    NORMAL: '🚗',
+    AMBULANCE: '🚑',
+    FIRE: '🚒',
+    POLICE: '🚓',
+  };
+  
+  const colors = {
+    NORMAL: '#3498db',
+    AMBULANCE: '#e74c3c',
+    FIRE: '#f39c12',
+    POLICE: '#9b59b6',
+  };
+
+  // Transition time should match the simulation speed
+  const transitionTime = (speed / 1000) * 0.9; // Slightly less for smooth handoff
+
+  return (
+    <Box
+      sx={{
+        position: 'absolute',
+        left: vehicle.x - VEHICLE_SIZE / 2,
+        top: vehicle.y - VEHICLE_SIZE / 2,
+        width: VEHICLE_SIZE,
+        height: VEHICLE_SIZE,
+        transition: `left ${transitionTime}s linear, top ${transitionTime}s linear`,
+        zIndex: isEmergency ? 100 : 10,
+        pointerEvents: 'none',
+      }}
+    >
+      <Box
+        sx={{
+          width: VEHICLE_SIZE,
+          height: VEHICLE_SIZE,
+          borderRadius: '50%',
+          bgcolor: isEmergency ? colors[vehicle.type] : colors[vehicle.type] + '90',
+          border: `2px solid ${isEmergency ? '#fff' : colors[vehicle.type]}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '14px',
+          boxShadow: isEmergency 
+            ? `0 0 12px ${colors[vehicle.type]}, 0 0 24px ${colors[vehicle.type]}50`
+            : '0 2px 6px rgba(0,0,0,0.4)',
+          animation: isEmergency ? 'pulse 0.5s infinite alternate' : 'none',
+          '@keyframes pulse': {
+            '0%': { transform: 'scale(1)' },
+            '100%': { transform: 'scale(1.15)' },
+          },
+        }}
+      >
+        {icons[vehicle.type]}
+      </Box>
+    </Box>
+  );
 };
 
-function CityMap({ vehicles, emergencies, selectedVehicle, onSelectVehicle, onUpdatePosition }) {
-  const [hoveredCell, setHoveredCell] = useState(null);
-  const [isSimulationRunning, setIsSimulationRunning] = useState(true);
-  const [simulationSpeed, setSimulationSpeed] = useState(600);
-  const [vehicleRoutes, setVehicleRoutes] = useState({});
+// Route path line
+const RoutePath = ({ path, currentPos, isEmergency, color }) => {
+  if (!path || path.length === 0) return null;
+  
+  const fullPath = [currentPos, ...path];
+  let pathD = `M ${fullPath[0].x} ${fullPath[0].y}`;
+  for (let i = 1; i < fullPath.length; i++) {
+    pathD += ` L ${fullPath[i].x} ${fullPath[i].y}`;
+  }
+  
+  return (
+    <path
+      d={pathD}
+      fill="none"
+      stroke={isEmergency ? color : color + '40'}
+      strokeWidth={isEmergency ? 6 : 2}
+      strokeDasharray={isEmergency ? "none" : "8 4"}
+      strokeLinecap="round"
+      style={{ filter: isEmergency ? `drop-shadow(0 0 8px ${color})` : 'none' }}
+    />
+  );
+};
+
+// Emergency destination marker
+const DestinationMarker = ({ x, y, color, label }) => {
+  return (
+    <g>
+      {/* Outer pulsing ring */}
+      <circle
+        cx={x}
+        cy={y}
+        r={25}
+        fill="none"
+        stroke={color}
+        strokeWidth={3}
+        opacity={0.6}
+        style={{
+          animation: 'destPulse 1s infinite',
+        }}
+      />
+      {/* Inner ring */}
+      <circle
+        cx={x}
+        cy={y}
+        r={18}
+        fill={color + '30'}
+        stroke={color}
+        strokeWidth={3}
+      />
+      {/* Target crosshair */}
+      <line x1={x - 12} y1={y} x2={x + 12} y2={y} stroke={color} strokeWidth={2} />
+      <line x1={x} y1={y - 12} x2={x} y2={y + 12} stroke={color} strokeWidth={2} />
+      {/* Center dot */}
+      <circle cx={x} cy={y} r={4} fill={color} />
+      {/* Label */}
+      <text
+        x={x}
+        y={y - 32}
+        textAnchor="middle"
+        fill={color}
+        fontSize="11"
+        fontWeight="bold"
+        style={{ textShadow: '0 0 4px rgba(0,0,0,0.8)' }}
+      >
+        🎯 {label}
+      </text>
+      <style>
+        {`
+          @keyframes destPulse {
+            0% { r: 20; opacity: 0.8; }
+            50% { r: 30; opacity: 0.3; }
+            100% { r: 20; opacity: 0.8; }
+          }
+        `}
+      </style>
+    </g>
+  );
+};
+
+function CityMap({ vehicles, emergencies }) {
+  const [isRunning, setIsRunning] = useState(true);
+  const [speed, setSpeed] = useState(1200); // milliseconds per step
   const [localVehicles, setLocalVehicles] = useState([]);
+  const [routes, setRoutes] = useState({});
   const [initialized, setInitialized] = useState(false);
-  const [completedEmergencies, setCompletedEmergencies] = useState(new Set());
   const processedEmergencies = useRef(new Set());
+  const [completedEmergencies, setCompletedEmergencies] = useState(new Set());
 
-  // Initialize vehicles with spread positions
+  // Initialize vehicles
   useEffect(() => {
     if (vehicles.length > 0 && !initialized) {
-      const spreadVehicles = vehicles.map((v) => ({
-        ...v,
-        position: {
-          row: Math.floor(Math.random() * GRID_ROWS),
-          col: Math.floor(Math.random() * GRID_COLS),
-        },
-        status: 'ACTIVE',
-      }));
+      const initVehicles = vehicles.map(v => {
+        const pos = getRandomIntersection();
+        return { ...v, x: pos.x, y: pos.y, status: 'ACTIVE' };
+      });
       
-      const initialRoutes = {};
-      spreadVehicles.forEach(v => {
-        const dest = getRandomDestination(v.position);
-        initialRoutes[v.id] = {
-          destination: dest,
-          route: calculateRoute(v.position, dest),
-          currentIndex: 0,
+      const initRoutes = {};
+      initVehicles.forEach(v => {
+        const dest = getRandomIntersection();
+        initRoutes[v.id] = {
+          path: calculatePath(v, dest),
           isEmergency: false,
+          emergencyId: null,
         };
       });
       
-      setVehicleRoutes(initialRoutes);
-      setLocalVehicles(spreadVehicles);
+      setLocalVehicles(initVehicles);
+      setRoutes(initRoutes);
       setInitialized(true);
     }
   }, [vehicles, initialized]);
 
-  // Handle new emergencies - update vehicle route to emergency destination
+  // Handle new emergencies
   useEffect(() => {
     if (emergencies.length === 0 || localVehicles.length === 0) return;
 
     emergencies.forEach(emergency => {
-      // Skip if already processed
       if (processedEmergencies.current.has(emergency.id)) return;
+      
+      if (!emergency.destination) return;
+      
       processedEmergencies.current.add(emergency.id);
 
-      const vehicleId = emergency.vehicleId;
-      const destination = emergency.destination;
+      // Convert grid destination to map coordinates
+      const colIndex = emergency.destination.col ?? 0;
+      const rowIndex = emergency.destination.row ?? 0;
+      const destX = VERTICAL_ROADS[Math.min(colIndex, VERTICAL_ROADS.length - 1)];
+      const destY = HORIZONTAL_ROADS[Math.min(rowIndex, HORIZONTAL_ROADS.length - 1)];
 
-      // Find the vehicle in local state
-      const vehicleIndex = localVehicles.findIndex(v => v.id === vehicleId);
-      if (vehicleIndex === -1) return;
-
-      const vehicle = localVehicles[vehicleIndex];
-      const currentPos = vehicle.position;
-
-      // Calculate emergency route from CURRENT position to destination
-      const emergencyRoute = calculateRoute(currentPos, destination);
-
-      console.log(`🚨 Emergency for ${vehicleId}: from (${currentPos.row},${currentPos.col}) to (${destination.row},${destination.col})`);
-
-      // Update vehicle status to EMERGENCY
-      setLocalVehicles(prev => prev.map(v => 
-        v.id === vehicleId 
-          ? { ...v, status: 'EMERGENCY', destination: destination, emergency: emergency.id }
-          : v
-      ));
-
-      // Set the emergency route
-      setVehicleRoutes(prev => ({
-        ...prev,
-        [vehicleId]: {
-          destination: destination,
-          route: emergencyRoute,
-          currentIndex: 0,
-          isEmergency: true,
-          emergencyId: emergency.id,
-        }
-      }));
-    });
-  }, [emergencies, localVehicles]);
-
-  // Get reserved segments from active emergencies (exclude completed ones)
-  const getReservedSegments = useCallback(() => {
-    const reserved = new Set();
-    
-    // Get reserved from emergency routes in vehicleRoutes (only active emergencies)
-    Object.entries(vehicleRoutes).forEach(([vehicleId, routeInfo]) => {
-      if (routeInfo.isEmergency && routeInfo.route && routeInfo.emergencyId && !completedEmergencies.has(routeInfo.emergencyId)) {
-        routeInfo.route.forEach((pos, idx) => {
-          if (idx >= (routeInfo.currentIndex || 0)) {
-            reserved.add(`SEG_${pos.row}_${pos.col}`);
-          }
-        });
-      }
-    });
-
-    // Also from emergencies prop (exclude completed ones)
-    emergencies.forEach(e => {
-      if (e.route && !completedEmergencies.has(e.id)) {
-        e.route.forEach(p => reserved.add(`SEG_${p.row}_${p.col}`));
-      }
-    });
-    
-    return reserved;
-  }, [vehicleRoutes, emergencies, completedEmergencies]);
-
-  // Main simulation loop
-  useEffect(() => {
-    if (!isSimulationRunning || localVehicles.length === 0) return;
-
-    const interval = setInterval(() => {
-      const reservedSegments = getReservedSegments();
-      
-      setLocalVehicles(prevVehicles => {
-        return prevVehicles.map(vehicle => {
-          const routeInfo = vehicleRoutes[vehicle.id];
-          if (!routeInfo || !routeInfo.route) return vehicle;
-
-          const isEmergencyVehicle = routeInfo.isEmergency;
-
-          // Check route conflicts for non-emergency vehicles
-          if (!isEmergencyVehicle) {
-            const hasConflict = routeInfo.route.some((pos, idx) => 
-              idx > (routeInfo.currentIndex || 0) && 
-              reservedSegments.has(`SEG_${pos.row}_${pos.col}`)
-            );
-
-            if (hasConflict) {
-              // Recalculate route avoiding reserved segments
-              const newRoute = calculateRoute(vehicle.position, routeInfo.destination, reservedSegments);
-              setVehicleRoutes(prev => ({
-                ...prev,
-                [vehicle.id]: { ...routeInfo, route: newRoute, currentIndex: 0 }
-              }));
-              return vehicle; // Skip this tick while recalculating
-            }
-          }
-
-          // Move to next position
-          const nextIndex = (routeInfo.currentIndex || 0) + 1;
-
-          // Check if reached destination
-          if (nextIndex >= routeInfo.route.length) {
-            if (isEmergencyVehicle) {
-              // Emergency complete - mark as completed, clear route, resume normal operation
-              console.log(`✅ Emergency vehicle ${vehicle.id} reached destination! Emergency resolved.`);
-              
-              // Mark this emergency as completed so reserved segments are cleared
-              if (routeInfo.emergencyId) {
-                setCompletedEmergencies(prev => new Set([...prev, routeInfo.emergencyId]));
-              }
-              
-              // Generate new random route for normal circulation
-              const newDest = getRandomDestination(vehicle.position);
-              const newRoute = calculateRoute(vehicle.position, newDest);
-              
-              setVehicleRoutes(prev => ({
-                ...prev,
-                [vehicle.id]: {
-                  destination: newDest,
-                  route: newRoute,
-                  currentIndex: 0,
-                  isEmergency: false,
-                  emergencyId: null,
-                }
-              }));
-              return { ...vehicle, status: 'ACTIVE', emergency: null, destination: null };
-            } else {
-              // Normal vehicle - get new random destination
-              const newDest = getRandomDestination(vehicle.position);
-              const newRoute = calculateRoute(vehicle.position, newDest, reservedSegments);
-              setVehicleRoutes(prev => ({
-                ...prev,
-                [vehicle.id]: {
-                  destination: newDest,
-                  route: newRoute,
-                  currentIndex: 0,
-                  isEmergency: false,
-                }
-              }));
-              if (newRoute.length > 1) {
-                return { ...vehicle, position: newRoute[1] };
-              }
-              return vehicle;
-            }
-          }
-
-          const nextPos = routeInfo.route[nextIndex];
-          if (!nextPos) return vehicle;
-
-          // For non-emergency, check if next cell is reserved
-          if (!isEmergencyVehicle && reservedSegments.has(`SEG_${nextPos.row}_${nextPos.col}`)) {
-            const newRoute = calculateRoute(vehicle.position, routeInfo.destination, reservedSegments);
-            setVehicleRoutes(prev => ({
-              ...prev,
-              [vehicle.id]: { ...routeInfo, route: newRoute, currentIndex: 0 }
-            }));
-            return vehicle;
-          }
-
-          // Move vehicle
-          setVehicleRoutes(prev => ({
-            ...prev,
-            [vehicle.id]: { ...routeInfo, currentIndex: nextIndex }
-          }));
-
-          return { ...vehicle, position: nextPos };
-        });
-      });
-    }, simulationSpeed);
-
-    return () => clearInterval(interval);
-  }, [isSimulationRunning, simulationSpeed, vehicleRoutes, getReservedSegments, localVehicles.length]);
-
-  // Create grid cells
-  const grid = [];
-  for (let row = 0; row < GRID_ROWS; row++) {
-    for (let col = 0; col < GRID_COLS; col++) {
-      grid.push({ row, col, id: `SEG_${row}_${col}` });
-    }
-  }
-
-  const reservedSegments = getReservedSegments();
-
-  // Get planned segments for visualization (exclude completed emergencies)
-  const getPlannedSegments = () => {
-    const planned = new Map();
-    Object.entries(vehicleRoutes).forEach(([vehicleId, routeInfo]) => {
-      if (routeInfo && routeInfo.route) {
-        // Skip if this is a completed emergency
-        if (routeInfo.isEmergency && routeInfo.emergencyId && completedEmergencies.has(routeInfo.emergencyId)) {
-          return;
-        }
+      // Use functional update to get the LATEST vehicle position
+      setLocalVehicles(prev => {
+        const vehicle = prev.find(v => v.id === emergency.vehicleId);
+        if (!vehicle) return prev;
         
-        const vehicle = localVehicles.find(v => v.id === vehicleId);
-        routeInfo.route.forEach((pos, idx) => {
-          if (idx > (routeInfo.currentIndex || 0)) {
-            const segId = `SEG_${pos.row}_${pos.col}`;
-            if (!planned.has(segId)) {
-              planned.set(segId, { 
-                vehicleId, 
-                type: vehicle?.type || 'NORMAL',
-                isEmergency: routeInfo.isEmergency && !completedEmergencies.has(routeInfo.emergencyId) 
-              });
-            }
-          }
-        });
-      }
-    });
-    return planned;
-  };
-
-  const plannedSegments = getPlannedSegments();
-
-  const getVehicleAt = (row, col) => {
-    return localVehicles.find(v => v.position?.row === row && v.position?.col === col);
-  };
-
-  const handleCellClick = (row, col) => {
-    const vehicle = getVehicleAt(row, col);
-    if (vehicle) {
-      onSelectVehicle(vehicle);
-    } else if (selectedVehicle) {
-      const currentVehicle = localVehicles.find(v => v.id === selectedVehicle.id);
-      if (currentVehicle) {
-        const newRoute = calculateRoute(currentVehicle.position, { row, col }, reservedSegments);
-        setVehicleRoutes(prev => ({
-          ...prev,
-          [selectedVehicle.id]: {
-            destination: { row, col },
-            route: newRoute,
-            currentIndex: 0,
-            isEmergency: false,
+        const newPath = calculatePath(vehicle, { x: destX, y: destY });
+        
+        // Update routes with the correct path
+        setRoutes(prevRoutes => ({
+          ...prevRoutes,
+          [emergency.vehicleId]: {
+            path: newPath,
+            isEmergency: true,
+            emergencyId: emergency.id,
+            destination: { x: destX, y: destY },
           }
         }));
-      }
-    }
+        
+        return prev.map(v =>
+          v.id === emergency.vehicleId ? { ...v, status: 'EMERGENCY', emergency: emergency.id } : v
+        );
+      });
+    });
+  }, [emergencies]);
+
+  // Animation loop - one step per interval
+  useEffect(() => {
+    if (!isRunning || localVehicles.length === 0) return;
+
+    const interval = setInterval(() => {
+      setLocalVehicles(prev => prev.map(vehicle => {
+        const route = routes[vehicle.id];
+        if (!route) return vehicle;
+
+        // If path is empty or done, get new destination
+        if (!route.path || route.path.length === 0) {
+          // If was emergency, mark completed
+          if (route.isEmergency && route.emergencyId) {
+            setCompletedEmergencies(prevSet => new Set([...prevSet, route.emergencyId]));
+          }
+          
+          const newDest = getRandomIntersection();
+          const newPath = calculatePath(vehicle, newDest);
+          setRoutes(prevRoutes => ({
+            ...prevRoutes,
+            [vehicle.id]: {
+              path: newPath,
+              isEmergency: false,
+              emergencyId: null,
+              destination: null,
+            }
+          }));
+          
+          return route.isEmergency 
+            ? { ...vehicle, status: 'ACTIVE', emergency: null }
+            : vehicle;
+        }
+
+        // Move to next point
+        const nextPos = route.path[0];
+        const remainingPath = route.path.slice(1);
+        
+        setRoutes(prevRoutes => ({
+          ...prevRoutes,
+          [vehicle.id]: { ...route, path: remainingPath }
+        }));
+
+        return { ...vehicle, x: nextPos.x, y: nextPos.y };
+      }));
+    }, speed);
+
+    return () => clearInterval(interval);
+  }, [isRunning, speed, routes, localVehicles.length]);
+
+  const getVehicleColor = (type) => {
+    const colors = { NORMAL: '#3498db', AMBULANCE: '#e74c3c', FIRE: '#f39c12', POLICE: '#9b59b6' };
+    return colors[type] || '#3498db';
   };
 
-  const getCellColor = (row, col) => {
-    const segId = `SEG_${row}_${col}`;
-    const vehicle = getVehicleAt(row, col);
-    
-    if (vehicle) {
-      // Emergency vehicle has pulsing effect handled by CSS
-      return vehicle.status === 'EMERGENCY' 
-        ? '#ff4757' 
-        : vehicleColors[vehicle.type] || '#0984e3';
-    }
-    
-    // Reserved by emergency (orange)
-    if (reservedSegments.has(segId)) {
-      return statusColors.RESERVED;
-    }
-    
-    // Planned route
-    const planned = plannedSegments.get(segId);
-    if (planned) {
-      if (planned.isEmergency) {
-        return '#e1705580'; // Semi-transparent orange for emergency route
-      }
-      return `${vehicleColors[planned.type]}30`; // 30 = ~19% opacity
-    }
-    
-    return statusColors.FREE;
-  };
-
-  // Count active emergencies
-  const activeEmergencyCount = localVehicles.filter(v => v.status === 'EMERGENCY').length;
+  const activeEmergencies = localVehicles.filter(v => v.status === 'EMERGENCY').length;
 
   return (
-    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, overflow: 'auto' }}>
+    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography variant="h6" sx={{ color: '#00d9ff' }}>
-          🗺️ City Grid ({GRID_COLS}×{GRID_ROWS}) - {localVehicles.length} Vehicles
-          {activeEmergencyCount > 0 && (
+          🗺️ City Map - {localVehicles.length} Vehicles
+          {activeEmergencies > 0 && (
             <Typography component="span" sx={{ color: '#ff4757', ml: 2, fontSize: '0.9rem' }}>
-              🚨 {activeEmergencyCount} Active Emergency
+              🚨 {activeEmergencies} Emergency
             </Typography>
           )}
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="caption" sx={{ color: isSimulationRunning ? '#00b894' : '#ff6b6b' }}>
-            {isSimulationRunning ? '● LIVE' : '○ PAUSED'}
+          <Typography variant="caption" sx={{ color: isRunning ? '#00b894' : '#ff6b6b' }}>
+            {isRunning ? '● LIVE' : '○ PAUSED'}
           </Typography>
-          <IconButton 
-            onClick={() => setIsSimulationRunning(!isSimulationRunning)}
-            size="small"
-            sx={{ color: isSimulationRunning ? '#00b894' : '#ff6b6b' }}
-          >
-            {isSimulationRunning ? <PauseIcon /> : <PlayArrowIcon />}
+          <IconButton onClick={() => setIsRunning(!isRunning)} size="small" sx={{ color: isRunning ? '#00b894' : '#ff6b6b' }}>
+            {isRunning ? <PauseIcon /> : <PlayArrowIcon />}
           </IconButton>
           <IconButton 
-            onClick={() => setSimulationSpeed(prev => prev === 600 ? 300 : prev === 300 ? 150 : 600)}
+            onClick={() => setSpeed(prev => prev === 1200 ? 800 : prev === 800 ? 500 : 1200)}
             size="small"
             sx={{ color: '#feca57' }}
+            title="Change speed"
           >
             <SpeedIcon />
           </IconButton>
-          <Typography variant="caption" sx={{ color: '#666', minWidth: 45 }}>
-            {simulationSpeed}ms
-          </Typography>
+          <Typography variant="caption" sx={{ color: '#666' }}>{speed}ms</Typography>
         </Box>
       </Box>
-      
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Vehicles auto-navigate • <span style={{color: '#e17055'}}>■ Orange = Emergency route</span> • Other vehicles reroute automatically
-      </Typography>
-      
+
       <Box
         sx={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${GRID_COLS}, ${CELL_SIZE}px)`,
-          gap: '1px',
-          p: 1,
-          bgcolor: '#0f0f23',
-          borderRadius: 1,
-          width: 'fit-content',
+          position: 'relative',
+          width: MAP_WIDTH,
+          height: MAP_HEIGHT,
+          bgcolor: '#1a1a2e',
+          borderRadius: 2,
+          overflow: 'hidden',
         }}
       >
-        {grid.map(({ row, col, id }) => {
-          const vehicle = getVehicleAt(row, col);
-          const isSelected = selectedVehicle?.id === vehicle?.id;
-          const isHovered = hoveredCell === id;
-          const isReserved = reservedSegments.has(id);
-          const planned = plannedSegments.get(id);
-          const isEmergencyVehicle = vehicle?.status === 'EMERGENCY';
-          
+        <svg width={MAP_WIDTH} height={MAP_HEIGHT} style={{ position: 'absolute', top: 0, left: 0 }}>
+          {/* City blocks (areas between roads) */}
+          {Array.from({ length: VERTICAL_ROADS.length - 1 }, (_, col) =>
+            Array.from({ length: HORIZONTAL_ROADS.length - 1 }, (_, row) => (
+              <rect
+                key={`block-${col}-${row}`}
+                x={VERTICAL_ROADS[col] + ROAD_WIDTH / 2}
+                y={HORIZONTAL_ROADS[row] + ROAD_WIDTH / 2}
+                width={GRID_SPACING - ROAD_WIDTH}
+                height={GRID_SPACING - ROAD_WIDTH}
+                fill="#2d3436"
+                rx={6}
+              />
+            ))
+          )}
+
+          {/* Horizontal roads */}
+          {HORIZONTAL_ROADS.map(y => (
+            <g key={`hroad-${y}`}>
+              <rect x={0} y={y - ROAD_WIDTH / 2} width={MAP_WIDTH} height={ROAD_WIDTH} fill="#4a5568" />
+              <line x1={0} y1={y} x2={MAP_WIDTH} y2={y} stroke="#718096" strokeWidth={2} strokeDasharray="12 8" />
+            </g>
+          ))}
+
+          {/* Vertical roads */}
+          {VERTICAL_ROADS.map(x => (
+            <g key={`vroad-${x}`}>
+              <rect x={x - ROAD_WIDTH / 2} y={0} width={ROAD_WIDTH} height={MAP_HEIGHT} fill="#4a5568" />
+              <line x1={x} y1={0} x2={x} y2={MAP_HEIGHT} stroke="#718096" strokeWidth={2} strokeDasharray="12 8" />
+            </g>
+          ))}
+
+          {/* Intersections */}
+          {HORIZONTAL_ROADS.map(y =>
+            VERTICAL_ROADS.map(x => (
+              <circle key={`int-${x}-${y}`} cx={x} cy={y} r={ROAD_WIDTH / 2 + 3} fill="#5a6578" />
+            ))
+          )}
+
+          {/* Route paths */}
+          {Object.entries(routes).map(([vehicleId, route]) => {
+            const vehicle = localVehicles.find(v => v.id === vehicleId);
+            if (!vehicle || !route.path) return null;
+            // For emergencies, always show even if path is empty (to show connection to destination)
+            if (route.path.length === 0 && !route.isEmergency) return null;
+            
+            return (
+              <RoutePath
+                key={vehicleId}
+                path={route.path}
+                currentPos={{ x: vehicle.x, y: vehicle.y }}
+                isEmergency={route.isEmergency && !completedEmergencies.has(route.emergencyId)}
+                color={getVehicleColor(vehicle.type)}
+              />
+            );
+          })}
+
+          {/* Emergency destination markers */}
+          {Object.entries(routes).map(([vehicleId, route]) => {
+            // Show destination marker for active emergencies
+            const isActiveEmergency = route.isEmergency && route.destination && !completedEmergencies.has(route.emergencyId);
+            if (!isActiveEmergency) return null;
+            
+            const vehicle = localVehicles.find(v => v.id === vehicleId);
+            if (!vehicle || vehicle.status !== 'EMERGENCY') return null;
+            
+            return (
+              <DestinationMarker
+                key={`dest-${vehicleId}`}
+                x={route.destination.x}
+                y={route.destination.y}
+                color={getVehicleColor(vehicle.type)}
+                label={`🚨 ${vehicle.type} TARGET`}
+              />
+            );
+          })}
+        </svg>
+
+        {/* Buildings */}
+        {BUILDINGS.map(building => {
+          const pos = cellToPixel(building.cellX, building.cellY);
           return (
-            <Tooltip
-              key={id}
-              title={
-                vehicle
-                  ? `${vehicle.id} (${vehicle.type}) - ${vehicle.status}${isEmergencyVehicle ? ' 🚨' : ''}`
-                  : isReserved
-                  ? `🚨 Emergency route reserved`
-                  : planned
-                  ? `Route: ${planned.vehicleId}${planned.isEmergency ? ' (EMERGENCY)' : ''}`
-                  : `(${row}, ${col})`
-              }
-              arrow
-              placement="top"
+            <Box
+              key={building.id}
+              sx={{
+                position: 'absolute',
+                left: pos.x - 35,
+                top: pos.y - 30,
+                width: 70,
+                height: 60,
+                borderRadius: '8px',
+                bgcolor: building.color + '25',
+                border: `2px solid ${building.color}`,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: `0 4px 12px ${building.color}30`,
+                zIndex: 5,
+              }}
             >
-              <Box
-                onClick={() => handleCellClick(row, col)}
-                onMouseEnter={() => setHoveredCell(id)}
-                onMouseLeave={() => setHoveredCell(null)}
-                sx={{
-                  width: CELL_SIZE,
-                  height: CELL_SIZE,
-                  bgcolor: getCellColor(row, col),
-                  borderRadius: '2px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  border: isSelected
-                    ? '2px solid #00d9ff'
-                    : isEmergencyVehicle
-                    ? '2px solid #ff4757'
-                    : isHovered
-                    ? '1px solid #00d9ff'
-                    : isReserved
-                    ? '1px solid #e17055'
-                    : '1px solid #1a1a2e',
-                  transition: 'all 0.1s ease',
-                  animation: isEmergencyVehicle ? 'pulse 0.5s infinite alternate' : 'none',
-                  '@keyframes pulse': {
-                    '0%': { boxShadow: '0 0 5px #ff4757' },
-                    '100%': { boxShadow: '0 0 15px #ff4757, 0 0 25px #ff4757' },
-                  },
-                  '&:hover': {
-                    transform: 'scale(1.15)',
-                    zIndex: 10,
-                  },
-                }}
-              >
-                {vehicle && vehicleIcons[vehicle.type]}
-              </Box>
-            </Tooltip>
+              <Typography sx={{ fontSize: '22px', lineHeight: 1 }}>{building.icon}</Typography>
+              <Typography sx={{ 
+                fontSize: '8px', 
+                color: building.color, 
+                fontWeight: 'bold',
+                textAlign: 'center',
+                mt: 0.3,
+              }}>
+                {building.name}
+              </Typography>
+            </Box>
           );
         })}
+
+        {/* Vehicles */}
+        {localVehicles.map(vehicle => (
+          <Vehicle
+            key={vehicle.id}
+            vehicle={vehicle}
+            isEmergency={vehicle.status === 'EMERGENCY'}
+            speed={speed}
+          />
+        ))}
       </Box>
 
       {/* Legend */}
-      <Box sx={{ mt: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box sx={{ width: 14, height: 14, bgcolor: statusColors.FREE, borderRadius: '2px' }} />
-          <Typography variant="caption">Free</Typography>
+      <Box sx={{ mt: 1.5, display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#3498db' }} />
+          <Typography variant="caption">Normal</Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box sx={{ width: 14, height: 14, bgcolor: '#74b9ff30', borderRadius: '2px' }} />
-          <Typography variant="caption">Planned</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#e74c3c', boxShadow: '0 0 6px #e74c3c' }} />
+          <Typography variant="caption">Emergency</Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box sx={{ width: 14, height: 14, bgcolor: statusColors.RESERVED, borderRadius: '2px' }} />
-          <Typography variant="caption">Emergency Route</Typography>
-        </Box>
-        {Object.entries(vehicleIcons).map(([type, icon]) => (
-          <Box key={type} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box sx={{ 
-              width: 14, height: 14, 
-              bgcolor: vehicleColors[type], 
-              borderRadius: '2px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '9px'
-            }}>
-              {icon}
-            </Box>
-            <Typography variant="caption">{type}</Typography>
-          </Box>
-        ))}
+        <Typography variant="caption" sx={{ color: '#666' }}>
+          🚗 Car | 🚑 Ambulance | 🚒 Fire | 🚓 Police
+        </Typography>
       </Box>
     </Paper>
   );
