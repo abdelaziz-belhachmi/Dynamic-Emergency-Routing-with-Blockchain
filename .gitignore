@@ -48,3 +48,6 @@ coverage/
 # Temporary files
 *.tmp
 *.temp
+
+# Project context file
+context.txt

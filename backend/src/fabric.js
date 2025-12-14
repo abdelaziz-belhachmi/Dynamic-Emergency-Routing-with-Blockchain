@@ -11,17 +11,33 @@ class FabricService {
         this.contract = null;
         this.connected = false;
         
-        // Persistent mock data
+        // Grid dimensions (15x25)
+        this.GRID_ROWS = 15;
+        this.GRID_COLS = 25;
+        
+        // Persistent mock data with more vehicles spread across larger grid
         this.mockData = {
             vehicles: [
-                { id: 'VEH_AMB_001', type: 'AMBULANCE', position: { row: 2, col: 3 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
-                { id: 'VEH_FIRE_001', type: 'FIRE', position: { row: 7, col: 1 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
-                { id: 'VEH_POL_001', type: 'POLICE', position: { row: 5, col: 8 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
-                { id: 'VEH_NORM_001', type: 'NORMAL', position: { row: 4, col: 4 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() }
+                // Emergency vehicles
+                { id: 'AMB_001', type: 'AMBULANCE', position: { row: 2, col: 5 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                { id: 'AMB_002', type: 'AMBULANCE', position: { row: 10, col: 20 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                { id: 'FIRE_001', type: 'FIRE', position: { row: 7, col: 2 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                { id: 'FIRE_002', type: 'FIRE', position: { row: 12, col: 18 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                { id: 'POL_001', type: 'POLICE', position: { row: 5, col: 12 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                { id: 'POL_002', type: 'POLICE', position: { row: 13, col: 8 }, status: 'ACTIVE', priority: 10, registeredAt: new Date().toISOString() },
+                // Normal vehicles (traffic)
+                { id: 'CAR_001', type: 'NORMAL', position: { row: 1, col: 1 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_002', type: 'NORMAL', position: { row: 3, col: 15 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_003', type: 'NORMAL', position: { row: 6, col: 22 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_004', type: 'NORMAL', position: { row: 8, col: 8 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_005', type: 'NORMAL', position: { row: 11, col: 3 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_006', type: 'NORMAL', position: { row: 14, col: 16 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_007', type: 'NORMAL', position: { row: 4, col: 20 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
+                { id: 'CAR_008', type: 'NORMAL', position: { row: 9, col: 11 }, status: 'ACTIVE', priority: 0, registeredAt: new Date().toISOString() },
             ],
             emergencies: [],
             stats: {
-                totalVehicles: 4,
+                totalVehicles: 14,
                 totalEmergencies: 0,
                 totalReservations: 0,
                 totalConflicts: 0,
