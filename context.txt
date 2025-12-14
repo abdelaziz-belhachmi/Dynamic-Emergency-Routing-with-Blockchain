@@ -1,0 +1,372 @@
+1 i am now on ubuntu , 
+2 i dont think i have docker,
+3 make this project in my ubuntu , if docker really neccessary then do it , if not avoid it , 
+4 make the project install via 1 sh script , start via 1 sh script , stop via 1 sh script, any auxiliary scripts to setup somthing should be ran by the main scripts to start stop or install , i dont want to mess with moving files of commands or checking if somthing is up or not . so 3 main scripts running everything.
+
+here is cachier de charge, if docker cant be avoided jst install it since i dont have it now. :
+# 📋 Cahier des Charges - Smart City Dynamic Emergency Routing
+
+*Système de Routage Dynamique pour Véhicules d'Urgence avec Blockchain Hyperledger Fabric*
+
+---
+
+## 1. Présentation du Projet
+
+### 1.1 Titre du Projet
+**Smart City - Dynamic Emergency Routing with Blockchain**
+
+### 1.2 Description Générale
+Système de gestion décentralisée des itinéraires pour véhicules d'urgence dans une ville intelligente, utilisant la blockchain Hyperledger Fabric pour garantir la traçabilité, la sécurité et l'intégrité des données.
+
+### 1.3 Objectifs
+| Objectif | Description |
+|----------|-------------|
+| **Routage Prioritaire** | Calcul et réservation d'itinéraires pour véhicules d'urgence |
+| **Traçabilité** | Enregistrement immuable de toutes les transactions sur blockchain |
+| **Coordination Multi-Acteurs** | Collaboration entre 4 organisations (Ville, Hôpital, Pompiers, Police) |
+| **Temps Réel** | Suivi en direct des véhicules et des urgences |
+| **Sécurité** | Détection et blocage des attaques via consensus blockchain |
+
+---
+
+## 2. Architecture Technique
+
+### 2.1 Vue d'Ensemble
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Frontend React                           │
+│  - Dashboard interactif (Material-UI)                       │
+│  - Carte de ville en grille 10×10                          │
+│  - WebSocket temps réel                                     │
+│                       Port 3001                             │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ HTTP/WebSocket
+┌─────────────────────────────────────────────────────────────┐
+│                  Backend Node.js API                        │
+│  - Express.js + Socket.IO                                   │
+│  - Hyperledger Fabric SDK                                   │
+│  - Winston Logger                                           │
+│                       Port 3000                             │
+└─────────────────────────────────────────────────────────────┘
+                            ↕ Fabric SDK (gRPC)
+┌─────────────────────────────────────────────────────────────┐
+│              Réseau Hyperledger Fabric 2.5                  │
+│                                                             │
+│   ┌──────────────┐  ┌──────────────┐  ┌──────────────┐    │
+│   │   CityOrg    │  │ HospitalOrg  │  │   FireOrg    │    │
+│   │  peer0/peer1 │  │  peer0/peer1 │  │  peer0/peer1 │    │
+│   └──────────────┘  └──────────────┘  └──────────────┘    │
+│                                                             │
+│   ┌──────────────┐         ┌─────────────────────┐        │
+│   │  PoliceOrg   │         │      Orderer        │        │
+│   │  peer0/peer1 │         │   (RAFT Consensus)  │        │
+│   └──────────────┘         └─────────────────────┘        │
+│                                                             │
+│   Channel: routing | Chaincode: DynamicRoutingCC (JS)      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 2.2 Stack Technologique
+
+| Couche | Technologies |
+|--------|--------------|
+| **Blockchain** | Hyperledger Fabric 2.5, Docker, RAFT Consensus |
+| **Smart Contract** | JavaScript (Node.js), fabric-contract-api |
+| **Backend** | Node.js, Express.js, Socket.IO, Winston |
+| **Frontend** | React 18, Material-UI, Axios, Socket.IO Client |
+| **Infrastructure** | Docker Compose, WSL2 (Windows) |
+
+---
+
+## 3. Spécifications Fonctionnelles
+
+### 3.1 Module Blockchain (Smart Contract)
+
+#### Fonctions du Chaincode `DynamicRoutingContract`
+
+| Fonction | Description | Paramètres |
+|----------|-------------|------------|
+| `InitLedger()` | Initialise le ledger avec grille 10×10 et véhicules test | - |
+| `RegisterVehicle()` | Enregistre un nouveau véhicule | vehicleId, type, positionRow, positionCol |
+| `DeclareEmergency()` | Déclare une urgence et réserve l'itinéraire | vehicleId, emergencyType, urgencyLevel, destinationRow, destinationCol |
+| `CalculateRoute()` | Calcule un itinéraire optimal (A* simplifié) | vehicleId, startRow, startCol, destRow, destCol, isPriority |
+| `ReserveRoute()` | Réserve les segments d'un itinéraire | vehicleId, routeJson, reservationType |
+| `UpdateVehiclePosition()` | Met à jour la position d'un véhicule | vehicleId, newRow, newCol |
+| `RecalculateRoute()` | Recalcule l'itinéraire si blocage | vehicleId, blockedSegmentId |
+| `GetAllVehicles()` | Liste tous les véhicules | - |
+| `GetActiveEmergencies()` | Liste les urgences actives | - |
+| `GetSystemStats()` | Statistiques du système | - |
+| `SimulateAttack()` | Simule une attaque (démonstration sécurité) | attackType, targetId |
+| `GetVehicleHistory()` | Historique des transactions d'un véhicule | vehicleId |
+
+#### Types de Véhicules
+| Type | Priorité | Icône |
+|------|----------|-------|
+| `NORMAL` | 0 | 🚗 |
+| `AMBULANCE` | 10+ | 🚑 |
+| `FIRE` | 10+ | 🚒 |
+| `POLICE` | 10+ | 🚓 |
+
+#### Types d'Urgences
+- `ACCIDENT` - Accident de circulation
+- `FIRE` - Incendie
+- `MEDICAL` - Urgence médicale
+- `CRIME` - Incident criminel
+
+#### États des Segments Routiers
+| État | Description |
+|------|-------------|
+| `FREE` | Segment libre |
+| `OCCUPIED` | Occupé par un véhicule normal |
+| `RESERVED` | Réservé pour une urgence |
+| `BLOCKED` | Segment bloqué |
+
+### 3.2 Module Backend API
+
+#### Endpoints REST
+
+**Véhicules** (`/api/vehicles`)
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `POST` | `/register` | Enregistrer un véhicule |
+| `GET` | `/` | Lister tous les véhicules |
+| `GET` | `/:id` | Obtenir un véhicule |
+| `PUT` | `/:id/position` | Mettre à jour la position |
+
+**Urgences** (`/api/emergencies`)
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `POST` | `/declare` | Déclarer une urgence |
+| `GET` | `/active` | Lister les urgences actives |
+
+**Routage** (`/api/routing`)
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `POST` | `/calculate` | Calculer un itinéraire |
+| `POST` | `/reserve` | Réserver un itinéraire |
+| `POST` | `/recalculate` | Recalculer après blocage |
+
+**Système** (`/api/system`)
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/stats` | Statistiques du système |
+| `POST` | `/attack` | Simuler une attaque |
+| `GET` | `/health` | État de santé du service |
+
+#### Événements WebSocket
+| Canal | Événement | Description |
+|-------|-----------|-------------|
+| `vehicles` | `vehicleRegistered` | Nouveau véhicule enregistré |
+| `vehicles` | `positionUpdated` | Position mise à jour |
+| `emergencies` | `emergencyDeclared` | Urgence déclarée |
+| `routing` | `routeReserved` | Itinéraire réservé |
+| `routing` | `routeRecalculated` | Itinéraire recalculé |
+| `blockchain-events` | `event` | Événement blockchain générique |
+
+### 3.3 Module Frontend
+
+#### Composants Principaux
+| Composant | Description |
+|-----------|-------------|
+| `CityMap` | Carte interactive grille 10×10 avec véhicules et routes |
+| `VehiclePanel` | Panneau de gestion des véhicules |
+| `EmergencyPanel` | Interface de déclaration d'urgences |
+| `StatsPanel` | Statistiques temps réel |
+| `TransactionLog` | Journal des transactions blockchain |
+| `Layout` | Structure globale de l'interface |
+
+#### Fonctionnalités UI
+- Thème sombre (Material-UI Dark Theme)
+- Visualisation en temps réel des véhicules
+- Affichage des itinéraires réservés
+- Code couleur par type de véhicule/statut
+- Notifications toast (react-toastify)
+
+---
+
+## 4. Réseau Blockchain
+
+### 4.1 Organisations
+| Organisation | Rôle | Peers |
+|--------------|------|-------|
+| **CityOrg** | Gestion municipale | peer0, peer1 |
+| **HospitalOrg** | Services hospitaliers (ambulances) | peer0, peer1 |
+| **FireOrg** | Services d'incendie (pompiers) | peer0, peer1 |
+| **PoliceOrg** | Services de police | peer0, peer1 |
+| **OrdererOrg** | Ordonnancement des transactions | orderer.smartcity.com |
+
+### 4.2 Configuration Réseau
+- **Consensus** : RAFT (etcdraft)
+- **Canal** : `routing`
+- **Chaincode** : `DynamicRoutingCC` (JavaScript)
+- **Domaine** : `smartcity.com`
+
+---
+
+## 5. Modèle de Données
+
+### 5.1 Segment Routier
+```json
+{
+  "id": "SEG_5_7",
+  "row": 5,
+  "col": 7,
+  "status": "FREE|OCCUPIED|RESERVED|BLOCKED",
+  "trafficLevel": 45,
+  "reservedBy": "VEH_001",
+  "timestamp": "2025-12-14T10:30:00.000Z"
+}
+```
+
+### 5.2 Véhicule
+```json
+{
+  "id": "VEH_001",
+  "type": "AMBULANCE",
+  "position": { "row": 3, "col": 5 },
+  "destination": { "row": 8, "col": 2 },
+  "route": [{ "row": 3, "col": 5 }, { "row": 4, "col": 5 }, ...],
+  "status": "ACTIVE|EMERGENCY",
+  "priority": 15,
+  "emergency": "EMG_VEH_001_1734172200000",
+  "registeredAt": "2025-12-14T09:00:00.000Z",
+  "lastUpdate": "2025-12-14T10:30:00.000Z"
+}
+```
+
+### 5.3 Urgence
+```json
+{
+  "id": "EMG_VEH_001_1734172200000",
+  "vehicleId": "VEH_001",
+  "emergencyType": "MEDICAL",
+  "urgencyLevel": 8,
+  "status": "ACTIVE|RESOLVED",
+  "origin": { "row": 3, "col": 5 },
+  "destination": { "row": 8, "col": 2 },
+  "route": [...],
+  "reservedSegments": ["SEG_3_5", "SEG_4_5", ...],
+  "declaredAt": "2025-12-14T10:30:00.000Z",
+  "resolvedAt": null
+}
+```
+
+### 5.4 Statistiques Système
+```json
+{
+  "totalVehicles": 15,
+  "totalEmergencies": 5,
+  "totalReservations": 120,
+  "totalConflicts": 2,
+  "totalTransactions": 450,
+  "lastUpdate": "2025-12-14T10:30:00.000Z"
+}
+```
+
+---
+
+## 6. Sécurité
+
+### 6.1 Mécanismes de Sécurité
+| Mécanisme | Description |
+|-----------|-------------|
+| **MSP (Membership)** | Authentification des organisations |
+| **TLS** | Chiffrement des communications |
+| **Endorsement Policy** | Validation par consensus |
+| **Immutabilité** | Historique inaltérable sur le ledger |
+| **Détection d'attaques** | Fonction `SimulateAttack()` |
+
+### 6.2 Types d'Attaques Simulées
+- `DOUBLE_RESERVATION` - Double réservation de segment
+- `FAKE_EMERGENCY` - Fausse déclaration d'urgence
+- `ROUTE_HIJACK` - Détournement d'itinéraire
+
+---
+
+## 7. Prérequis d'Installation
+
+### 7.1 Environnement
+- Windows 10/11 avec WSL2
+- Ubuntu (WSL)
+- Docker Desktop
+- Node.js 18+
+- npm 9+
+
+### 7.2 Dépendances
+```json
+// Backend
+"dependencies": {
+  "express": "^4.x",
+  "cors": "^2.x",
+  "socket.io": "^4.x",
+  "fabric-network": "^2.x",
+  "fabric-ca-client": "^2.x",
+  "winston": "^3.x",
+  "dotenv": "^16.x"
+}
+
+// Frontend
+"dependencies": {
+  "react": "^18.x",
+  "@mui/material": "^5.x",
+  "axios": "^1.x",
+  "socket.io-client": "^4.x",
+  "react-toastify": "^9.x"
+}
+```
+
+---
+
+## 8. Déploiement
+
+### 8.1 Installation Automatisée
+```bash
+# 1 commande pour tout installer
+./setup-and-start.sh
+```
+
+Le script effectue :
+1. Installation des dépendances (Docker, Node.js)
+2. Démarrage du réseau Fabric (4 orgs, 8 peers)
+3. Création du canal `routing`
+4. Déploiement du chaincode
+5. Enrôlement admin et utilisateur
+6. Démarrage du backend et frontend
+
+### 8.2 Ports Utilisés
+| Service | Port |
+|---------|------|
+| Frontend React | 3001 |
+| Backend API | 3000 |
+| Orderer | 7050 |
+| CityOrg Peer0 | 7051 |
+| HospitalOrg Peer0 | 8051 |
+| FireOrg Peer0 | 9051 |
+| PoliceOrg Peer0 | 10051 |
+
+---
+
+## 9. Livrables
+
+| # | Livrable | Statut |
+|---|----------|--------|
+| 1 | Réseau Hyperledger Fabric (4 orgs, 8 peers) | ✅ |
+| 2 | Smart Contract DynamicRoutingCC | ✅ |
+| 3 | Backend API REST + WebSocket | ✅ |
+| 4 | Frontend React Dashboard | ✅ |
+| 5 | Scripts d'installation automatisés | ✅ |
+| 6 | Documentation complète | ✅ |
+| 7 | Tests unitaires Chaincode | ✅ |
+
+---
+
+## 10. Évolutions Futures
+
+- [ ] Intégration avec API de trafic en temps réel
+- [ ] Application mobile pour conducteurs
+- [ ] Machine Learning pour prédiction des temps d'arrivée
+- [ ] Intégration avec systèmes de feux de circulation
+- [ ] Support multi-villes (multi-channel)
+- [ ] Interface d'administration avancée
+
+---

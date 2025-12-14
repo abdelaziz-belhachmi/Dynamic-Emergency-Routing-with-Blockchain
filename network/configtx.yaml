@@ -1,0 +1,214 @@
+Organizations:
+    - &OrdererOrg
+        Name: OrdererOrg
+        ID: OrdererMSP
+        MSPDir: crypto-config/ordererOrganizations/smartcity.com/msp
+        Policies:
+            Readers:
+                Type: Signature
+                Rule: "OR('OrdererMSP.member')"
+            Writers:
+                Type: Signature
+                Rule: "OR('OrdererMSP.member')"
+            Admins:
+                Type: Signature
+                Rule: "OR('OrdererMSP.admin')"
+
+    - &CityOrg
+        Name: CityOrgMSP
+        ID: CityOrgMSP
+        MSPDir: crypto-config/peerOrganizations/city.smartcity.com/msp
+        Policies:
+            Readers:
+                Type: Signature
+                Rule: "OR('CityOrgMSP.admin', 'CityOrgMSP.peer', 'CityOrgMSP.client')"
+            Writers:
+                Type: Signature
+                Rule: "OR('CityOrgMSP.admin', 'CityOrgMSP.client')"
+            Admins:
+                Type: Signature
+                Rule: "OR('CityOrgMSP.admin')"
+            Endorsement:
+                Type: Signature
+                Rule: "OR('CityOrgMSP.peer')"
+        AnchorPeers:
+            - Host: peer0.city.smartcity.com
+              Port: 7051
+
+    - &HospitalOrg
+        Name: HospitalOrgMSP
+        ID: HospitalOrgMSP
+        MSPDir: crypto-config/peerOrganizations/hospital.smartcity.com/msp
+        Policies:
+            Readers:
+                Type: Signature
+                Rule: "OR('HospitalOrgMSP.admin', 'HospitalOrgMSP.peer', 'HospitalOrgMSP.client')"
+            Writers:
+                Type: Signature
+                Rule: "OR('HospitalOrgMSP.admin', 'HospitalOrgMSP.client')"
+            Admins:
+                Type: Signature
+                Rule: "OR('HospitalOrgMSP.admin')"
+            Endorsement:
+                Type: Signature
+                Rule: "OR('HospitalOrgMSP.peer')"
+        AnchorPeers:
+            - Host: peer0.hospital.smartcity.com
+              Port: 8051
+
+    - &FireOrg
+        Name: FireOrgMSP
+        ID: FireOrgMSP
+        MSPDir: crypto-config/peerOrganizations/fire.smartcity.com/msp
+        Policies:
+            Readers:
+                Type: Signature
+                Rule: "OR('FireOrgMSP.admin', 'FireOrgMSP.peer', 'FireOrgMSP.client')"
+            Writers:
+                Type: Signature
+                Rule: "OR('FireOrgMSP.admin', 'FireOrgMSP.client')"
+            Admins:
+                Type: Signature
+                Rule: "OR('FireOrgMSP.admin')"
+            Endorsement:
+                Type: Signature
+                Rule: "OR('FireOrgMSP.peer')"
+        AnchorPeers:
+            - Host: peer0.fire.smartcity.com
+              Port: 9051
+
+    - &PoliceOrg
+        Name: PoliceOrgMSP
+        ID: PoliceOrgMSP
+        MSPDir: crypto-config/peerOrganizations/police.smartcity.com/msp
+        Policies:
+            Readers:
+                Type: Signature
+                Rule: "OR('PoliceOrgMSP.admin', 'PoliceOrgMSP.peer', 'PoliceOrgMSP.client')"
+            Writers:
+                Type: Signature
+                Rule: "OR('PoliceOrgMSP.admin', 'PoliceOrgMSP.client')"
+            Admins:
+                Type: Signature
+                Rule: "OR('PoliceOrgMSP.admin')"
+            Endorsement:
+                Type: Signature
+                Rule: "OR('PoliceOrgMSP.peer')"
+        AnchorPeers:
+            - Host: peer0.police.smartcity.com
+              Port: 10051
+
+Capabilities:
+    Channel: &ChannelCapabilities
+        V2_0: true
+    Orderer: &OrdererCapabilities
+        V2_0: true
+    Application: &ApplicationCapabilities
+        V2_5: true
+
+Application: &ApplicationDefaults
+    Organizations:
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Admins"
+        LifecycleEndorsement:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Endorsement"
+        Endorsement:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Endorsement"
+    Capabilities:
+        <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+    OrdererType: etcdraft
+    Addresses:
+        - orderer.smartcity.com:7050
+    EtcdRaft:
+        Consenters:
+            - Host: orderer.smartcity.com
+              Port: 7050
+              ClientTLSCert: crypto-config/ordererOrganizations/smartcity.com/orderers/orderer.smartcity.com/tls/server.crt
+              ServerTLSCert: crypto-config/ordererOrganizations/smartcity.com/orderers/orderer.smartcity.com/tls/server.crt
+    BatchTimeout: 2s
+    BatchSize:
+        MaxMessageCount: 10
+        AbsoluteMaxBytes: 99 MB
+        PreferredMaxBytes: 512 KB
+    Organizations:
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Admins"
+        BlockValidation:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+    Capabilities:
+        <<: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Admins"
+    Capabilities:
+        <<: *ChannelCapabilities
+
+Profiles:
+    SmartCityGenesis:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *CityOrg
+                - *HospitalOrg
+                - *FireOrg
+                - *PoliceOrg
+        Consortiums:
+            SmartCityConsortium:
+                Organizations:
+                    - *CityOrg
+                    - *HospitalOrg
+                    - *FireOrg
+                    - *PoliceOrg
+
+    RoutingChannel:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *CityOrg
+                - *HospitalOrg
+                - *FireOrg
+                - *PoliceOrg
+            Capabilities:
+                <<: *ApplicationCapabilities

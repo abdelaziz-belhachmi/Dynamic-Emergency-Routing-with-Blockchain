@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Build outputs
+build/
+dist/
+*.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Hyperledger Fabric generated files
+network/crypto-config/
+network/channel-artifacts/
+bin/
+config/
+
+# Backend
+backend/wallet/
+backend/logs/*.log
+backend/connection-profile.json
+
+# Frontend
+frontend/frontend.log
+
+# PID files
+*.pid
+
+# Docker volumes
+docker-volumes/
+
+# Test coverage
+coverage/
+
+# Temporary files
+*.tmp
+*.temp
