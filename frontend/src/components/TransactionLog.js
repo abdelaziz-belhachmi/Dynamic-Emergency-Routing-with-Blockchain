@@ -11,6 +11,9 @@ const typeColors = {
   ROUTE_RESERVED: '#feca57',
   ROUTE_RECALCULATED: '#ff9f43',
   ATTACK_BLOCKED: '#d63031',
+  THREAT_ANALYZED: '#a55eea',
+  ATTACK_MONITORED: '#f39c12',
+  SECURITY_ANALYSIS: '#9b59b6',
 };
 
 function TransactionLog({ transactions }) {

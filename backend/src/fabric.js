@@ -4,12 +4,16 @@ const { Gateway, Wallets } = require('fabric-network');
 const path = require('path');
 const fs = require('fs');
 
+// Set to true to force mock mode (useful when chaincode is not deployed)
+const FORCE_MOCK_MODE = true;
+
 class FabricService {
     constructor() {
         this.gateway = null;
         this.network = null;
         this.contract = null;
         this.connected = false;
+        this.mockMode = FORCE_MOCK_MODE;
         
         // Grid dimensions (15x25)
         this.GRID_ROWS = 15;
@@ -49,6 +53,13 @@ class FabricService {
 
     async connect() {
         if (this.connected) {
+            return;
+        }
+
+        // Check if forced mock mode
+        if (this.mockMode) {
+            console.log('Running in forced mock mode (FORCE_MOCK_MODE=true)');
+            this.connected = true;
             return;
         }
 

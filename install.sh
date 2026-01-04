@@ -28,6 +28,7 @@ echo "║   - Docker & Docker Compose                                   ║"
 echo "║   - Node.js 18 LTS                                           ║"
 echo "║   - Hyperledger Fabric binaries                              ║"
 echo "║   - All project dependencies                                  ║"
+echo "║   - Ollama LLM for SOC Security Monitoring                   ║"
 echo "╚═══════════════════════════════════════════════════════════════╝"
 echo -e "${NC}"
 
@@ -57,7 +58,7 @@ print_info() {
 # Step 1: Update system packages
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 1/7: Updating system packages ===${NC}"
+echo -e "${BLUE}=== Step 1/8: Updating system packages ===${NC}"
 sudo apt-get update -y
 print_status "System packages updated"
 
@@ -65,7 +66,7 @@ print_status "System packages updated"
 # Step 2: Install Docker
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 2/7: Installing Docker ===${NC}"
+echo -e "${BLUE}=== Step 2/8: Installing Docker ===${NC}"
 
 if command_exists docker; then
     print_warning "Docker is already installed"
@@ -109,7 +110,7 @@ sudo systemctl enable docker 2>/dev/null || true
 # Step 3: Install Docker Compose (standalone)
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 3/7: Installing Docker Compose ===${NC}"
+echo -e "${BLUE}=== Step 3/8: Installing Docker Compose ===${NC}"
 
 if command_exists docker-compose; then
     print_warning "Docker Compose is already installed"
@@ -125,7 +126,7 @@ fi
 # Step 4: Install Node.js 18 LTS
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 4/7: Installing Node.js 18 LTS ===${NC}"
+echo -e "${BLUE}=== Step 4/8: Installing Node.js 18 LTS ===${NC}"
 
 if command_exists node; then
     NODE_VERSION=$(node --version)
@@ -144,7 +145,7 @@ npm --version
 # Step 5: Install Hyperledger Fabric binaries
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 5/7: Installing Hyperledger Fabric binaries ===${NC}"
+echo -e "${BLUE}=== Step 5/8: Installing Hyperledger Fabric binaries ===${NC}"
 
 FABRIC_VERSION="2.5.4"
 CA_VERSION="1.5.7"
@@ -172,7 +173,7 @@ export PATH="$SCRIPT_DIR/bin:$PATH"
 # Step 6: Install project dependencies (npm)
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 6/7: Installing project dependencies ===${NC}"
+echo -e "${BLUE}=== Step 6/8: Installing project dependencies ===${NC}"
 
 # Install chaincode dependencies
 print_info "Installing chaincode dependencies..."
@@ -197,7 +198,7 @@ print_status "Frontend dependencies installed"
 # Step 7: Generate crypto materials and channel artifacts
 #######################################################################
 echo ""
-echo -e "${BLUE}=== Step 7/7: Generating crypto materials ===${NC}"
+echo -e "${BLUE}=== Step 7/8: Generating crypto materials ===${NC}"
 
 cd "$SCRIPT_DIR/network"
 
@@ -223,20 +224,14 @@ print_info "Generating channel artifacts..."
 if command_exists configtxgen || [ -f "$SCRIPT_DIR/bin/configtxgen" ]; then
     export FABRIC_CFG_PATH="$SCRIPT_DIR/network"
     
-    # Generate genesis block
+    # Generate system channel genesis block
     "$SCRIPT_DIR/bin/configtxgen" -profile SmartCityGenesis -channelID system-channel -outputBlock ./channel-artifacts/genesis.block
     
-    # Generate channel creation transaction
-    "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputCreateChannelTx ./channel-artifacts/routing.tx -channelID routing
-    
-    # Generate channel block for osnadmin
+    # Generate application channel genesis block (for osnadmin in Fabric 2.3+)
     "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputBlock ./channel-artifacts/routing.block -channelID routing
     
-    # Generate anchor peer updates
-    "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/CityOrgMSPanchors.tx -channelID routing -asOrg CityOrgMSP
-    "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/HospitalOrgMSPanchors.tx -channelID routing -asOrg HospitalOrgMSP
-    "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/FireOrgMSPanchors.tx -channelID routing -asOrg FireOrgMSP
-    "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/PoliceOrgMSPanchors.tx -channelID routing -asOrg PoliceOrgMSP
+    # Note: Anchor peer updates are now handled dynamically during channel creation in Fabric 2.x
+    # The anchor peers are defined in the configtx.yaml and will be applied when the channel is created
     
     print_status "Channel artifacts generated"
 else
@@ -310,6 +305,110 @@ EOF
 print_status "Connection profile created"
 
 #######################################################################
+# Step 8: Install Ollama LLM for SOC Security Monitoring
+#######################################################################
+echo ""
+echo -e "${BLUE}=== Step 8/8: Installing Ollama LLM for Security Monitoring ===${NC}"
+
+echo ""
+echo -e "${YELLOW}╔═══════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${YELLOW}║           Ollama LLM for SOC Security Monitoring              ║${NC}"
+echo -e "${YELLOW}╠═══════════════════════════════════════════════════════════════╣${NC}"
+echo -e "${YELLOW}║                                                               ║${NC}"
+echo -e "${YELLOW}║   The system uses a local LLM to analyze security threats.    ║${NC}"
+echo -e "${YELLOW}║   This provides AI-powered attack detection and blocking.     ║${NC}"
+echo -e "${YELLOW}║                                                               ║${NC}"
+echo -e "${YELLOW}╚═══════════════════════════════════════════════════════════════╝${NC}"
+echo ""
+
+# Ask about CPU vs GPU
+echo -e "${CYAN}Do you have a NVIDIA GPU and want to use it for faster LLM inference?${NC}"
+echo ""
+echo "  [1] GPU mode - Faster (requires NVIDIA GPU with 4GB+ VRAM)"
+echo "  [2] CPU mode - Slower but works on any hardware"
+echo "  [3] Skip     - Don't install Ollama (security will use rule-based fallback)"
+echo ""
+read -p "Select option [1/2/3] (default: 2): " OLLAMA_MODE
+OLLAMA_MODE=${OLLAMA_MODE:-2}
+
+if [ "$OLLAMA_MODE" = "3" ]; then
+    print_warning "Skipping Ollama installation. Security monitoring will use rule-based analysis."
+else
+    # Install Ollama
+    if command_exists ollama; then
+        print_warning "Ollama is already installed"
+        ollama --version
+    else
+        print_info "Installing Ollama..."
+        curl -fsSL https://ollama.com/install.sh | sh
+        print_status "Ollama installed"
+    fi
+
+    # Configure for GPU or CPU mode
+    if [ "$OLLAMA_MODE" = "1" ]; then
+        print_info "Configuring for GPU mode..."
+        # Check for NVIDIA GPU
+        if command_exists nvidia-smi; then
+            nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || true
+            print_status "GPU detected and will be used"
+            
+            # Set environment for GPU
+            echo "# Ollama GPU Configuration" >> ~/.bashrc
+            echo "export OLLAMA_NUM_GPU=999" >> ~/.bashrc
+        else
+            print_warning "NVIDIA GPU not detected. Ollama will auto-detect available hardware."
+        fi
+    else
+        print_info "Configuring for CPU mode..."
+        # Force CPU mode
+        echo "# Ollama CPU Configuration" >> ~/.bashrc
+        echo "export OLLAMA_NUM_GPU=0" >> ~/.bashrc
+        print_status "CPU mode configured"
+    fi
+
+    # Start Ollama service temporarily to pull model
+    print_info "Starting Ollama service..."
+    ollama serve > /dev/null 2>&1 &
+    OLLAMA_PID=$!
+    sleep 5
+
+    # Pull a lightweight model - qwen2:0.5b is very fast and lightweight
+    print_info "Downloading lightweight LLM model (qwen2:0.5b - 350MB)..."
+    print_info "This model is optimized for speed and works well on both CPU and GPU."
+    echo ""
+    
+    if ollama pull qwen2:0.5b; then
+        print_status "Model qwen2:0.5b downloaded successfully"
+        
+        # Update the security service to use this model
+        print_info "Configuring security service to use qwen2:0.5b..."
+        sed -i "s/phi3:mini/qwen2:0.5b/g" "$SCRIPT_DIR/backend/src/services/ollamaSecurity.js" 2>/dev/null || true
+        
+        # Also set in start.sh
+        sed -i "s/phi3:mini/qwen2:0.5b/g" "$SCRIPT_DIR/start.sh" 2>/dev/null || true
+        sed -i "s/phi3/qwen2:0.5b/g" "$SCRIPT_DIR/start.sh" 2>/dev/null || true
+        
+    else
+        print_warning "Failed to download qwen2:0.5b. Trying phi3:mini as fallback..."
+        if ollama pull phi3:mini; then
+            print_status "Model phi3:mini downloaded successfully"
+        else
+            print_warning "Could not download model. You can manually run: ollama pull qwen2:0.5b"
+        fi
+    fi
+
+    # Stop temporary Ollama service
+    kill $OLLAMA_PID 2>/dev/null || true
+
+    # Show model info
+    echo ""
+    print_info "Installed models:"
+    ollama list 2>/dev/null || true
+
+    print_status "Ollama LLM setup complete"
+fi
+
+#######################################################################
 # Done
 #######################################################################
 cd "$SCRIPT_DIR"
@@ -323,6 +422,11 @@ echo "║                                                               ║"
 echo "║   NOTE: If this is a fresh Docker installation, please        ║"
 echo "║   logout and login again (or run: newgrp docker)              ║"
 echo "║   to apply Docker group permissions.                          ║"
+echo "║                                                               ║"
+echo "║   🛡️  SOC Security Monitoring:                                 ║"
+echo "║   - Ollama LLM is installed for AI-powered threat detection  ║"
+echo "║   - Model: qwen2:0.5b (lightweight & fast)                   ║"
+echo "║   - The LLM will auto-start with ./start.sh                  ║"
 echo "║                                                               ║"
 echo "║   To start the system:  ./start.sh                           ║"
 echo "║   To stop the system:   ./stop.sh                            ║"

@@ -1,13 +1,13 @@
-# 🏙️ Smart City - Dynamic Emergency Routing with Blockchain
+# Smart City: Dynamic Emergency Routing with Blockchain
 
-**Système de Routage Dynamique pour Véhicules d'Urgence avec Hyperledger Fabric**
+**Systeme de Routage Dynamique pour Vehicules d'Urgence avec Hyperledger Fabric**
 
 ---
 
-## 📋 Quick Start
+## Quick Start
 
 ```bash
-# 1. Install everything (Docker, Node.js, Fabric, dependencies)
+# 1. Install everything (Docker, Node.js, Fabric, dependencies, ollama)
 ./install.sh
 
 # 2. Start the entire system
@@ -23,27 +23,27 @@
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    Frontend React                           │
-│  - Dashboard interactif (Material-UI)                       │
-│  - Carte de ville en grille 10×10                          │
-│  - WebSocket temps réel                                     │
+│  - Dashboard interactif (Material UI)                       │
+│  - Carte de ville en grille 10x10                           │
+│  - WebSocket temps reel                                     │
 │                       Port 3001                             │
 └─────────────────────────────────────────────────────────────┘
                             ↕ HTTP/WebSocket
 ┌─────────────────────────────────────────────────────────────┐
 │                  Backend Node.js API                        │
-│  - Express.js + Socket.IO                                   │
+│  - Express.js with Socket.IO                                │
 │  - Hyperledger Fabric SDK                                   │
 │  - Winston Logger                                           │
 │                       Port 3000                             │
 └─────────────────────────────────────────────────────────────┘
                             ↕ Fabric SDK (gRPC)
 ┌─────────────────────────────────────────────────────────────┐
-│              Réseau Hyperledger Fabric 2.5                  │
+│              Reseau Hyperledger Fabric 2.5                  │
 │                                                             │
 │   ┌──────────────┐  ┌──────────────┐  ┌──────────────┐    │
 │   │   CityOrg    │  │ HospitalOrg  │  │   FireOrg    │    │
@@ -61,7 +61,7 @@
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 blockchain/
@@ -112,7 +112,7 @@ blockchain/
 
 ---
 
-## 🔧 API Endpoints
+## API Endpoints
 
 ### Vehicles
 | Method | Endpoint | Description |
@@ -144,42 +144,42 @@ blockchain/
 
 ---
 
-## 🚗 Vehicle Types
+## Vehicle Types
 
 | Type | Icon | Priority |
 |------|------|----------|
-| NORMAL | 🚗 | 0 |
-| AMBULANCE | 🚑 | 10+ |
-| FIRE | 🚒 | 10+ |
-| POLICE | 🚓 | 10+ |
+| NORMAL | Car | 0 |
+| AMBULANCE | Ambulance | 10+ |
+| FIRE | Fire Truck | 10+ |
+| POLICE | Police Car | 10+ |
 
 ---
 
-## 🚨 Emergency Types
+## Emergency Types
 
-- `ACCIDENT` - Traffic accident
-- `FIRE` - Fire emergency
-- `MEDICAL` - Medical emergency
-- `CRIME` - Criminal incident
+- `ACCIDENT`: Traffic accident
+- `FIRE`: Fire emergency
+- `MEDICAL`: Medical emergency
+- `CRIME`: Criminal incident
 
 ---
 
-## 🔒 Security Features
+## Security Features
 
-- **MSP (Membership Service Provider)** - Organization authentication
-- **TLS** - Encrypted communications
-- **Endorsement Policy** - Multi-org consensus validation
-- **Immutability** - Unalterable transaction history
-- **Attack Detection** - Simulated attack blocking
+- **MSP (Membership Service Provider)**: Organization authentication
+- **TLS**: Encrypted communications
+- **Endorsement Policy**: Multi organization consensus validation
+- **Immutability**: Unalterable transaction history
+- **Attack Detection**: Simulated attack blocking
 
 ### Simulated Attack Types
-- `DOUBLE_RESERVATION` - Double booking attempt
-- `FAKE_EMERGENCY` - False emergency declaration
-- `ROUTE_HIJACK` - Route tampering attempt
+- `DOUBLE_RESERVATION`: Double booking attempt
+- `FAKE_EMERGENCY`: False emergency declaration
+- `ROUTE_HIJACK`: Route tampering attempt
 
 ---
 
-## 🌐 Ports Used
+## Ports Used
 
 | Service | Port |
 |---------|------|
@@ -197,7 +197,7 @@ blockchain/
 
 ---
 
-## 📝 Troubleshooting
+## Troubleshooting
 
 ### Docker permission error
 ```bash
@@ -224,13 +224,13 @@ kill -9 <PID>
 
 ---
 
-## 📄 License
+## License
 
-Apache-2.0
+Apache 2.0
 
 ---
 
-## 👥 Organizations
+## Organizations
 
 | Organization | Role | Peers |
 |--------------|------|-------|

@@ -3,6 +3,7 @@
 const express = require('express');
 const router = express.Router();
 const fabricService = require('../fabric');
+const securityService = require('../services/ollamaSecurity');
 
 // Get system stats
 router.get('/stats', async (req, res, next) => {
@@ -14,7 +15,7 @@ router.get('/stats', async (req, res, next) => {
     }
 });
 
-// Simulate attack
+// Simulate attack - Enhanced with LLM-based SOC monitoring
 router.post('/attack', async (req, res, next) => {
     try {
         const { attackType, targetId } = req.body;
@@ -23,17 +24,63 @@ router.post('/attack', async (req, res, next) => {
             return res.status(400).json({ error: 'Missing attackType or targetId' });
         }
 
-        const result = await fabricService.submitTransaction(
-            'SimulateAttack',
-            attackType,
-            targetId
-        );
-
-        // Emit WebSocket event
         const io = req.app.get('io');
-        io.to('blockchain-events').emit('attackBlocked', result);
 
-        res.json(result);
+        // Step 1: LLM-powered threat analysis
+        const llmAnalysis = await securityService.analyzeAttack({
+            attackType,
+            targetId,
+            sourceInfo: {
+                ip: req.ip,
+                userAgent: req.get('User-Agent')
+            },
+            timestamp: new Date().toISOString()
+        });
+
+        // Emit SOC analysis event
+        io.to('security-events').emit('threatAnalyzed', llmAnalysis);
+
+        // Step 2: If LLM says block, record on blockchain and block
+        if (llmAnalysis.blocked) {
+            const result = await fabricService.submitTransaction(
+                'SimulateAttack',
+                attackType,
+                targetId
+            );
+
+            // Combine blockchain result with LLM analysis
+            const enhancedResult = {
+                ...result,
+                llmAnalysis: {
+                    threatLevel: llmAnalysis.finalThreatLevel,
+                    analysis: llmAnalysis.llmAnalysis,
+                    decision: llmAnalysis.decision,
+                    usedLLM: llmAnalysis.usedLLM,
+                    confidence: llmAnalysis.confidence
+                }
+            };
+
+            io.to('blockchain-events').emit('attackBlocked', enhancedResult);
+            
+            res.json(enhancedResult);
+        } else {
+            // LLM determined this is not a real threat
+            const result = {
+                attackType,
+                targetId,
+                blocked: false,
+                reason: 'LLM analysis determined activity is not malicious',
+                llmAnalysis: {
+                    threatLevel: llmAnalysis.finalThreatLevel,
+                    analysis: llmAnalysis.llmAnalysis,
+                    decision: llmAnalysis.decision,
+                    usedLLM: llmAnalysis.usedLLM
+                }
+            };
+
+            io.to('blockchain-events').emit('attackMonitored', result);
+            res.json(result);
+        }
     } catch (error) {
         next(error);
     }

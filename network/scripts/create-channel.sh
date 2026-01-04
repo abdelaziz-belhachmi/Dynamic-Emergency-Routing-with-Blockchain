@@ -78,39 +78,4 @@ peer channel join -b /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-
 
 echo "========== All peers joined channel ${CHANNEL_NAME} =========="
 
-# Update anchor peers
-echo "========== Updating anchor peers =========="
-
-# CityOrg anchor peer
-export CORE_PEER_LOCALMSPID="CityOrgMSP"
-export CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/city.smartcity.com/peers/peer0.city.smartcity.com/tls/ca.crt
-export CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/city.smartcity.com/users/Admin@city.smartcity.com/msp
-export CORE_PEER_ADDRESS=peer0.city.smartcity.com:7051
-
-peer channel update -o ${ORDERER_ADDRESS} --ordererTLSHostnameOverride orderer.smartcity.com -c ${CHANNEL_NAME} -f /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts/CityOrgMSPanchors.tx --tls --cafile ${ORDERER_CA}
-
-# HospitalOrg anchor peer
-export CORE_PEER_LOCALMSPID="HospitalOrgMSP"
-export CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/hospital.smartcity.com/peers/peer0.hospital.smartcity.com/tls/ca.crt
-export CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/hospital.smartcity.com/users/Admin@hospital.smartcity.com/msp
-export CORE_PEER_ADDRESS=peer0.hospital.smartcity.com:8051
-
-peer channel update -o ${ORDERER_ADDRESS} --ordererTLSHostnameOverride orderer.smartcity.com -c ${CHANNEL_NAME} -f /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts/HospitalOrgMSPanchors.tx --tls --cafile ${ORDERER_CA}
-
-# FireOrg anchor peer
-export CORE_PEER_LOCALMSPID="FireOrgMSP"
-export CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/fire.smartcity.com/peers/peer0.fire.smartcity.com/tls/ca.crt
-export CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/fire.smartcity.com/users/Admin@fire.smartcity.com/msp
-export CORE_PEER_ADDRESS=peer0.fire.smartcity.com:9051
-
-peer channel update -o ${ORDERER_ADDRESS} --ordererTLSHostnameOverride orderer.smartcity.com -c ${CHANNEL_NAME} -f /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts/FireOrgMSPanchors.tx --tls --cafile ${ORDERER_CA}
-
-# PoliceOrg anchor peer
-export CORE_PEER_LOCALMSPID="PoliceOrgMSP"
-export CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/police.smartcity.com/peers/peer0.police.smartcity.com/tls/ca.crt
-export CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/police.smartcity.com/users/Admin@police.smartcity.com/msp
-export CORE_PEER_ADDRESS=peer0.police.smartcity.com:10051
-
-peer channel update -o ${ORDERER_ADDRESS} --ordererTLSHostnameOverride orderer.smartcity.com -c ${CHANNEL_NAME} -f /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts/PoliceOrgMSPanchors.tx --tls --cafile ${ORDERER_CA}
-
 echo "========== Channel setup complete =========="

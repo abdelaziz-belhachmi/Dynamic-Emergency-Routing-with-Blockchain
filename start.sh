@@ -49,6 +49,67 @@ print_info() {
     echo -e "${BLUE}[i]${NC} $1"
 }
 
+# Start Ollama LLM for SOC Security Monitoring
+start_ollama() {
+    print_info "Starting Ollama LLM for SOC Security Monitoring..."
+    
+    # Check if ollama is installed
+    if ! command -v ollama &> /dev/null; then
+        print_warning "Ollama is not installed. Security monitoring will use rule-based fallback."
+        print_info "To install Ollama: curl -fsSL https://ollama.com/install.sh | sh"
+        return 0
+    fi
+    
+    # Check if ollama is already running
+    if curl -s http://localhost:11434/api/tags > /dev/null 2>&1; then
+        print_status "Ollama is already running"
+    else
+        print_info "Starting Ollama server..."
+        # Start ollama serve in background
+        nohup ollama serve > "$SCRIPT_DIR/backend/logs/ollama.log" 2>&1 &
+        OLLAMA_PID=$!
+        echo $OLLAMA_PID > "$SCRIPT_DIR/backend/ollama.pid"
+        
+        # Wait for Ollama to start
+        for i in {1..30}; do
+            if curl -s http://localhost:11434/api/tags > /dev/null 2>&1; then
+                print_status "Ollama server started (PID: $OLLAMA_PID)"
+                break
+            fi
+            sleep 1
+        done
+    fi
+    
+    # Check for available models (prefer lightweight qwen2, fallback to phi3)
+    AVAILABLE_MODEL=""
+    if ollama list 2>/dev/null | grep -q "qwen2:0.5b"; then
+        AVAILABLE_MODEL="qwen2:0.5b"
+    elif ollama list 2>/dev/null | grep -q "qwen2"; then
+        AVAILABLE_MODEL=$(ollama list 2>/dev/null | grep "qwen2" | head -1 | awk '{print $1}')
+    elif ollama list 2>/dev/null | grep -q "phi3"; then
+        AVAILABLE_MODEL=$(ollama list 2>/dev/null | grep "phi3" | head -1 | awk '{print $1}')
+    fi
+    
+    if [ -n "$AVAILABLE_MODEL" ]; then
+        print_status "Using LLM model: $AVAILABLE_MODEL"
+        
+        # Pre-load the model for faster first response
+        print_info "Pre-loading $AVAILABLE_MODEL model (this may take a moment)..."
+        curl -s http://localhost:11434/api/generate -d "{\"model\": \"$AVAILABLE_MODEL\", \"prompt\": \"ready\", \"stream\": false, \"options\": {\"num_predict\": 1}}" > /dev/null 2>&1 &
+        
+        # Update environment variable for backend
+        export OLLAMA_MODEL="$AVAILABLE_MODEL"
+    else
+        print_warning "No LLM model found. Downloading qwen2:0.5b (lightweight, ~350MB)..."
+        if ollama pull qwen2:0.5b; then
+            print_status "qwen2:0.5b model downloaded"
+            export OLLAMA_MODEL="qwen2:0.5b"
+        else
+            print_warning "Could not download model. Security will use rule-based analysis."
+        fi
+    fi
+}
+
 # Check if Docker is running
 check_docker() {
     # Try without sudo first, then with sudo
@@ -88,10 +149,6 @@ check_channel_artifacts() {
         
         "$SCRIPT_DIR/bin/configtxgen" -profile SmartCityGenesis -channelID system-channel -outputBlock ./channel-artifacts/genesis.block
         "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputBlock ./channel-artifacts/routing.block -channelID routing
-        "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/CityOrgMSPanchors.tx -channelID routing -asOrg CityOrgMSP
-        "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/HospitalOrgMSPanchors.tx -channelID routing -asOrg HospitalOrgMSP
-        "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/FireOrgMSPanchors.tx -channelID routing -asOrg FireOrgMSP
-        "$SCRIPT_DIR/bin/configtxgen" -profile RoutingChannel -outputAnchorPeersUpdate ./channel-artifacts/PoliceOrgMSPanchors.tx -channelID routing -asOrg PoliceOrgMSP
         
         print_status "Channel artifacts generated"
     fi
@@ -187,8 +244,15 @@ start_backend() {
     # Kill any existing backend process
     pkill -f "node src/server.js" 2>/dev/null || true
     
+    # Check if chaincode is deployed, otherwise use mock mode
+    MOCK_MODE="false"
+    if ! $DOCKER_CMD exec cli peer lifecycle chaincode querycommitted --channelID routing --name DynamicRoutingCC 2>/dev/null | grep -q "Version"; then
+        print_warning "Chaincode not deployed. Starting backend in mock mode."
+        MOCK_MODE="true"
+    fi
+    
     # Start backend in background
-    nohup npm start > "$SCRIPT_DIR/backend/logs/backend.log" 2>&1 &
+    FORCE_MOCK_MODE=$MOCK_MODE nohup npm start > "$SCRIPT_DIR/backend/logs/backend.log" 2>&1 &
     BACKEND_PID=$!
     echo $BACKEND_PID > "$SCRIPT_DIR/backend/backend.pid"
     
@@ -236,31 +300,35 @@ wait_for_services() {
 #######################################################################
 
 echo ""
-echo -e "${BLUE}=== Step 1/7: Checking Docker ===${NC}"
+echo -e "${BLUE}=== Step 1/8: Checking Docker ===${NC}"
 check_docker
 
 echo ""
-echo -e "${BLUE}=== Step 2/7: Checking crypto materials ===${NC}"
+echo -e "${BLUE}=== Step 2/8: Starting Ollama LLM ===${NC}"
+start_ollama
+
+echo ""
+echo -e "${BLUE}=== Step 3/8: Checking crypto materials ===${NC}"
 check_crypto
 
 echo ""
-echo -e "${BLUE}=== Step 3/7: Checking channel artifacts ===${NC}"
+echo -e "${BLUE}=== Step 4/8: Checking channel artifacts ===${NC}"
 check_channel_artifacts
 
 echo ""
-echo -e "${BLUE}=== Step 4/7: Starting Fabric network ===${NC}"
+echo -e "${BLUE}=== Step 5/8: Starting Fabric network ===${NC}"
 start_fabric_network
 
 echo ""
-echo -e "${BLUE}=== Step 5/7: Setting up channel ===${NC}"
+echo -e "${BLUE}=== Step 6/8: Setting up channel ===${NC}"
 setup_channel
 
 echo ""
-echo -e "${BLUE}=== Step 6/7: Deploying chaincode ===${NC}"
+echo -e "${BLUE}=== Step 7/8: Deploying chaincode ===${NC}"
 deploy_chaincode
 
 echo ""
-echo -e "${BLUE}=== Step 7/7: Starting applications ===${NC}"
+echo -e "${BLUE}=== Step 8/8: Starting applications ===${NC}"
 setup_wallet
 start_backend
 sleep 2
@@ -279,6 +347,10 @@ echo "║   Frontend:  http://localhost:3001                           ║"
 echo "║   Backend:   http://localhost:3000                           ║"
 echo "║   API Docs:  http://localhost:3000/api/health                ║"
 echo "║                                                               ║"
+echo "║   🛡️  SOC Security (LLM):                                     ║"
+echo "║   - Ollama:        http://localhost:11434                    ║"
+echo "║   - Security API:  http://localhost:3000/api/security        ║"
+echo "║                                                               ║"
 echo "║   Fabric Network:                                             ║"
 echo "║   - Orderer:       localhost:7050                            ║"
 echo "║   - CityOrg:       localhost:7051                            ║"
@@ -289,6 +361,13 @@ echo "║                                                               ║"
 echo "║   To stop:  ./stop.sh                                        ║"
 echo "╚═══════════════════════════════════════════════════════════════╝"
 echo -e "${NC}"
+
+# Check LLM status
+if curl -s http://localhost:11434/api/tags > /dev/null 2>&1; then
+    echo -e "${GREEN}[✓]${NC} Ollama LLM is active for SOC monitoring"
+else
+    echo -e "${YELLOW}[!]${NC} Ollama not running - using rule-based security"
+fi
 
 # Show container status
 echo ""

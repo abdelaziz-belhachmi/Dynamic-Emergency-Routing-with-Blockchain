@@ -13,6 +13,7 @@ import EmergencyPanel from './components/EmergencyPanel';
 import StatsPanel from './components/StatsPanel';
 import TransactionLog from './components/TransactionLog';
 import BlockchainVisualizer from './components/BlockchainVisualizer';
+import SecurityPanel from './components/SecurityPanel';
 import api from './services/api';
 
 const darkTheme = createTheme({
@@ -91,6 +92,7 @@ function App() {
       newSocket.emit('subscribe', 'emergencies');
       newSocket.emit('subscribe', 'routing');
       newSocket.emit('subscribe', 'blockchain-events');
+      newSocket.emit('subscribe', 'security-events');
     });
 
     newSocket.on('vehicleRegistered', (vehicle) => {
@@ -122,7 +124,23 @@ function App() {
 
     newSocket.on('attackBlocked', (data) => {
       addTransaction('ATTACK_BLOCKED', data);
-      toast.error(`Attack blocked: ${data.attackType}`);
+      const llmInfo = data.llmAnalysis?.usedLLM ? ' (AI Analyzed)' : '';
+      toast.error(`🛡️ Attack blocked: ${data.attackType}${llmInfo}`);
+    });
+
+    newSocket.on('threatAnalyzed', (data) => {
+      addTransaction('THREAT_ANALYZED', data);
+      const level = (data.finalThreatLevel * 100).toFixed(0);
+      if (data.blocked) {
+        toast.error(`🤖 LLM: High threat (${level}%) - Blocking ${data.attackData?.attackType}`);
+      } else {
+        toast.warning(`🤖 LLM: Low threat (${level}%) - Monitoring ${data.attackData?.attackType}`);
+      }
+    });
+
+    newSocket.on('attackMonitored', (data) => {
+      addTransaction('ATTACK_MONITORED', data);
+      toast.info(`👁️ Activity monitored: ${data.attackType}`);
     });
 
     newSocket.on('disconnect', () => {
@@ -181,6 +199,11 @@ function App() {
     }
   };
 
+  const handleSecurityAttackResult = (result) => {
+    addTransaction('SECURITY_ANALYSIS', result);
+    loadData();
+  };
+
   return (
     <ThemeProvider theme={darkTheme}>
       <CssBaseline />
@@ -214,6 +237,9 @@ function App() {
               onDeclareEmergency={handleDeclareEmergency}
               onSimulateAttack={handleSimulateAttack}
             />
+          </Box>
+          <Box sx={{ flex: '0 0 350px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <SecurityPanel onAttackResult={handleSecurityAttackResult} />
           </Box>
         </Box>
         <Box sx={{ p: 2 }}>

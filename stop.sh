@@ -100,6 +100,26 @@ fi
 pkill -f "node src/server.js" 2>/dev/null && print_info "Killed node server processes" || true
 
 #######################################################################
+# Stop Ollama LLM
+#######################################################################
+echo ""
+echo -e "${BLUE}=== Stopping Ollama LLM ===${NC}"
+
+if [ -f "$SCRIPT_DIR/backend/ollama.pid" ]; then
+    OLLAMA_PID=$(cat "$SCRIPT_DIR/backend/ollama.pid")
+    if kill -0 $OLLAMA_PID 2>/dev/null; then
+        kill $OLLAMA_PID 2>/dev/null
+        print_status "Ollama stopped (PID: $OLLAMA_PID)"
+    else
+        print_warning "Ollama process not running"
+    fi
+    rm -f "$SCRIPT_DIR/backend/ollama.pid"
+else
+    # Try to kill ollama serve if running
+    pkill -f "ollama serve" 2>/dev/null && print_info "Killed ollama serve process" || print_warning "Ollama was not running"
+fi
+
+#######################################################################
 # Stop Fabric Network
 #######################################################################
 echo ""

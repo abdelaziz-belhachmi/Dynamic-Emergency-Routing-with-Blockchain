@@ -11,6 +11,8 @@ const vehicleRoutes = require('./routes/vehicles');
 const emergencyRoutes = require('./routes/emergencies');
 const routingRoutes = require('./routes/routing');
 const systemRoutes = require('./routes/system');
+const securityRoutes = require('./routes/security');
+const securityService = require('./services/ollamaSecurity');
 
 // Logger setup
 const logger = winston.createLogger({
@@ -64,10 +66,18 @@ app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/emergencies', emergencyRoutes);
 app.use('/api/routing', routingRoutes);
 app.use('/api/system', systemRoutes);
+app.use('/api/security', securityRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+    res.json({ 
+        status: 'healthy', 
+        timestamp: new Date().toISOString(),
+        security: {
+            llmActive: securityService.isConnected,
+            model: securityService.model
+        }
+    });
 });
 
 // Socket.IO connection handling
