@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
@@ -170,7 +170,22 @@ const Vehicle = ({ vehicle, isEmergency, speed }) => {
 };
 
 // Route path line
-const RoutePath = ({ path, currentPos, isEmergency, color }) => {
+const RoutePath = ({ path, currentPos, isEmergency, color, destination }) => {
+  // For emergency with empty path but with destination, draw line to destination
+  if ((!path || path.length === 0) && isEmergency && destination) {
+    const pathD = `M ${currentPos.x} ${currentPos.y} L ${destination.x} ${destination.y}`;
+    return (
+      <path
+        d={pathD}
+        fill="none"
+        stroke={color}
+        strokeWidth={6}
+        strokeLinecap="round"
+        style={{ filter: `drop-shadow(0 0 8px ${color})` }}
+      />
+    );
+  }
+  
   if (!path || path.length === 0) return null;
   
   const fullPath = [currentPos, ...path];
@@ -256,13 +271,15 @@ function CityMap({ vehicles, emergencies }) {
   const [initialized, setInitialized] = useState(false);
   const processedEmergencies = useRef(new Set());
   const [completedEmergencies, setCompletedEmergencies] = useState(new Set());
+  const pendingEmergencies = useRef([]);
 
   // Initialize vehicles
   useEffect(() => {
     if (vehicles.length > 0 && !initialized) {
+      console.log('[CityMap] Initializing vehicles:', vehicles.map(v => v.id));
       const initVehicles = vehicles.map(v => {
         const pos = getRandomIntersection();
-        return { ...v, x: pos.x, y: pos.y, status: 'ACTIVE' };
+        return { ...v, x: pos.x, y: pos.y, status: v.status || 'ACTIVE' };
       });
       
       const initRoutes = {};
@@ -278,50 +295,101 @@ function CityMap({ vehicles, emergencies }) {
       setLocalVehicles(initVehicles);
       setRoutes(initRoutes);
       setInitialized(true);
+      console.log('[CityMap] Initialization complete, vehicles:', initVehicles.length);
     }
   }, [vehicles, initialized]);
 
+  // Process a single emergency
+  const processEmergency = useCallback((emergency, currentVehicles) => {
+    if (!emergency.destination) {
+      console.log('[CityMap] Emergency has no destination:', emergency);
+      return null;
+    }
+    
+    const colIndex = emergency.destination.col ?? 0;
+    const rowIndex = emergency.destination.row ?? 0;
+    const destX = VERTICAL_ROADS[Math.min(colIndex, VERTICAL_ROADS.length - 1)];
+    const destY = HORIZONTAL_ROADS[Math.min(rowIndex, HORIZONTAL_ROADS.length - 1)];
+    
+    console.log('[CityMap] Looking for vehicle:', emergency.vehicleId, 'in', currentVehicles.map(v => v.id));
+    const vehicle = currentVehicles.find(v => v.id === emergency.vehicleId);
+    if (!vehicle) {
+      console.log('[CityMap] Vehicle not found:', emergency.vehicleId);
+      return null;
+    }
+    
+    console.log('[CityMap] Vehicle found at:', vehicle.x, vehicle.y, '-> dest:', destX, destY);
+    const newPath = calculatePath(vehicle, { x: destX, y: destY });
+    console.log('[CityMap] Calculated path length:', newPath.length);
+    
+    return {
+      vehicleId: emergency.vehicleId,
+      emergencyId: emergency.id,
+      path: newPath,
+      destination: { x: destX, y: destY },
+    };
+  }, []);
+
   // Handle new emergencies
   useEffect(() => {
-    if (emergencies.length === 0 || localVehicles.length === 0) return;
+    // Store emergencies if not yet initialized
+    if (!initialized || localVehicles.length === 0) {
+      emergencies.forEach(e => {
+        if (!processedEmergencies.current.has(e.id)) {
+          console.log('[CityMap] Queuing emergency (not initialized):', e.id);
+          pendingEmergencies.current.push(e);
+        }
+      });
+      return;
+    }
 
-    emergencies.forEach(emergency => {
-      if (processedEmergencies.current.has(emergency.id)) return;
+    // Process pending emergencies first
+    const toProcess = [...pendingEmergencies.current, ...emergencies];
+    pendingEmergencies.current = [];
+
+    console.log('[CityMap] Processing emergencies:', toProcess.length, 'total,', 
+      'initialized:', initialized, 'vehicles:', localVehicles.length);
+
+    toProcess.forEach(emergency => {
+      if (processedEmergencies.current.has(emergency.id)) {
+        console.log('[CityMap] Already processed:', emergency.id);
+        return;
+      }
+      if (completedEmergencies.has(emergency.id)) {
+        console.log('[CityMap] Already completed:', emergency.id);
+        return;
+      }
       
-      if (!emergency.destination) return;
+      console.log('[CityMap] Processing emergency:', emergency.id, 'for vehicle:', emergency.vehicleId);
+      console.log('[CityMap] Emergency destination:', emergency.destination);
+      
+      const result = processEmergency(emergency, localVehicles);
+      if (!result) {
+        console.log('[CityMap] processEmergency returned null for:', emergency.id);
+        return;
+      }
+      
+      console.log('[CityMap] Emergency processed, path length:', result.path.length, 'destination:', result.destination);
       
       processedEmergencies.current.add(emergency.id);
 
-      // Convert grid destination to map coordinates
-      const colIndex = emergency.destination.col ?? 0;
-      const rowIndex = emergency.destination.row ?? 0;
-      const destX = VERTICAL_ROADS[Math.min(colIndex, VERTICAL_ROADS.length - 1)];
-      const destY = HORIZONTAL_ROADS[Math.min(rowIndex, HORIZONTAL_ROADS.length - 1)];
-
-      // Use functional update to get the LATEST vehicle position
-      setLocalVehicles(prev => {
-        const vehicle = prev.find(v => v.id === emergency.vehicleId);
-        if (!vehicle) return prev;
-        
-        const newPath = calculatePath(vehicle, { x: destX, y: destY });
-        
-        // Update routes with the correct path
-        setRoutes(prevRoutes => ({
-          ...prevRoutes,
-          [emergency.vehicleId]: {
-            path: newPath,
-            isEmergency: true,
-            emergencyId: emergency.id,
-            destination: { x: destX, y: destY },
-          }
-        }));
-        
-        return prev.map(v =>
-          v.id === emergency.vehicleId ? { ...v, status: 'EMERGENCY', emergency: emergency.id } : v
-        );
-      });
+      // Update routes
+      setRoutes(prevRoutes => ({
+        ...prevRoutes,
+        [result.vehicleId]: {
+          path: result.path,
+          isEmergency: true,
+          emergencyId: result.emergencyId,
+          destination: result.destination,
+        }
+      }));
+      
+      // Update vehicle status
+      setLocalVehicles(prev => prev.map(v =>
+        v.id === result.vehicleId ? { ...v, status: 'EMERGENCY', emergency: result.emergencyId } : v
+      ));
     });
-  }, [emergencies]);
+  }, [emergencies, initialized, localVehicles, completedEmergencies, processEmergency]);
 
   // Animation loop - one step per interval
   useEffect(() => {
@@ -462,16 +530,19 @@ function CityMap({ vehicles, emergencies }) {
           {Object.entries(routes).map(([vehicleId, route]) => {
             const vehicle = localVehicles.find(v => v.id === vehicleId);
             if (!vehicle || !route.path) return null;
-            // For emergencies, always show even if path is empty (to show connection to destination)
+            // For non-emergencies, skip if path is empty
             if (route.path.length === 0 && !route.isEmergency) return null;
+            
+            const isActive = route.isEmergency && !completedEmergencies.has(route.emergencyId);
             
             return (
               <RoutePath
                 key={vehicleId}
                 path={route.path}
                 currentPos={{ x: vehicle.x, y: vehicle.y }}
-                isEmergency={route.isEmergency && !completedEmergencies.has(route.emergencyId)}
+                isEmergency={isActive}
                 color={getVehicleColor(vehicle.type)}
+                destination={route.destination}
               />
             );
           })}

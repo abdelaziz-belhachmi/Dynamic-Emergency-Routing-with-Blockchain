@@ -10,7 +10,7 @@ const http = require('http');
 class OllamaSecurityService {
     constructor() {
         this.ollamaHost = process.env.OLLAMA_HOST || 'http://localhost:11434';
-        this.model = process.env.OLLAMA_MODEL || 'phi3:mini';
+        this.model = process.env.OLLAMA_MODEL || 'qwen2:0.5b';
         this.threatLog = [];
         this.blockedIPs = new Set();
         this.anomalyPatterns = [];

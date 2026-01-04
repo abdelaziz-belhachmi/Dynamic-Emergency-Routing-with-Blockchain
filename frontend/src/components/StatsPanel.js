@@ -2,7 +2,6 @@ import React from 'react';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import Grid from '@mui/material/Grid';
 
 const statItems = [
   { key: 'totalVehicles', label: 'Vehicles', icon: '🚗', color: '#00d9ff' },
@@ -14,38 +13,37 @@ const statItems = [
 
 function StatsPanel({ stats }) {
   return (
-    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-      <Typography variant="h6" sx={{ color: '#00d9ff', mb: 2 }}>
+    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, height: '100%' }}>
+      <Typography variant="subtitle1" sx={{ color: '#00d9ff', mb: 1.5, fontWeight: 'bold' }}>
         📊 System Statistics
       </Typography>
-      <Grid container spacing={1}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {statItems.map((item) => (
-          <Grid item xs={6} key={item.key}>
-            <Box
-              sx={{
-                p: 1.5,
-                bgcolor: 'rgba(255, 255, 255, 0.03)',
-                borderRadius: 1,
-                textAlign: 'center',
-                border: `1px solid ${item.color}22`,
-              }}
-            >
-              <Typography sx={{ fontSize: 24 }}>{item.icon}</Typography>
-              <Typography variant="h5" sx={{ color: item.color, fontWeight: 'bold' }}>
-                {stats[item.key] || 0}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {item.label}
-              </Typography>
-            </Box>
-          </Grid>
+          <Box
+            key={item.key}
+            sx={{
+              flex: '1 1 80px',
+              minWidth: 70,
+              p: 1,
+              bgcolor: 'rgba(255, 255, 255, 0.03)',
+              borderRadius: 1,
+              textAlign: 'center',
+              border: `1px solid ${item.color}22`,
+            }}
+          >
+            <Typography sx={{ fontSize: 18, lineHeight: 1 }}>{item.icon}</Typography>
+            <Typography variant="h6" sx={{ color: item.color, fontWeight: 'bold', lineHeight: 1.2 }}>
+              {stats[item.key] || 0}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+              {item.label}
+            </Typography>
+          </Box>
         ))}
-        <Grid item xs={12}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 1 }}>
-            Last Update: {stats.lastUpdate ? new Date(stats.lastUpdate).toLocaleTimeString() : 'N/A'}
-          </Typography>
-        </Grid>
-      </Grid>
+      </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 1, fontSize: '0.65rem' }}>
+        Last Update: {stats.lastUpdate ? new Date(stats.lastUpdate).toLocaleTimeString() : new Date().toLocaleTimeString()}
+      </Typography>
     </Paper>
   );
 }

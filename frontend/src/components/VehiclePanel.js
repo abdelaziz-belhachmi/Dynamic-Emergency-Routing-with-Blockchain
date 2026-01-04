@@ -45,22 +45,22 @@ function VehiclePanel({ vehicles, selectedVehicle, onSelectVehicle, onRegisterVe
   };
 
   return (
-    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h6" sx={{ color: '#00d9ff' }}>
+    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, height: '100%' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+        <Typography variant="subtitle1" sx={{ color: '#00d9ff', fontWeight: 'bold' }}>
           🚗 Vehicles ({vehicles.length})
         </Typography>
         <Button
           variant="contained"
           size="small"
           onClick={() => setDialogOpen(true)}
-          sx={{ bgcolor: '#00d9ff', '&:hover': { bgcolor: '#00b8d4' } }}
+          sx={{ bgcolor: '#00d9ff', '&:hover': { bgcolor: '#00b8d4' }, fontSize: '0.7rem', py: 0.5 }}
         >
           + Add
         </Button>
       </Box>
 
-      <List dense sx={{ maxHeight: 200, overflow: 'auto' }}>
+      <List dense sx={{ maxHeight: 150, overflow: 'auto' }}>
         {vehicles.map((vehicle) => (
           <ListItem
             key={vehicle.id}

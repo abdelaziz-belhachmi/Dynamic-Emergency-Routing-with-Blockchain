@@ -45,13 +45,13 @@ function EmergencyPanel({ vehicles, emergencies, onDeclareEmergency, onSimulateA
   };
 
   return (
-    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-      <Typography variant="h6" sx={{ color: '#ff6b6b', mb: 2 }}>
+    <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, height: '100%' }}>
+      <Typography variant="subtitle1" sx={{ color: '#ff6b6b', mb: 1, fontWeight: 'bold' }}>
         🚨 Emergencies ({emergencies.length})
       </Typography>
 
       {/* Active Emergencies */}
-      <Box sx={{ maxHeight: 150, overflow: 'auto', mb: 2 }}>
+      <Box sx={{ maxHeight: 100, overflow: 'auto', mb: 1.5 }}>
         {emergencies.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             No active emergencies
@@ -99,17 +99,17 @@ function EmergencyPanel({ vehicles, emergencies, onDeclareEmergency, onSimulateA
         </Button>
       </Box>
 
-      <Divider sx={{ my: 2 }} />
+      <Divider sx={{ my: 1.5 }} />
 
       {/* Security Test */}
-      <Typography variant="subtitle2" sx={{ color: '#feca57', mb: 1 }}>
+      <Typography variant="caption" sx={{ color: '#feca57', mb: 0.5, display: 'block', fontWeight: 'bold' }}>
         🔒 Security Test
       </Typography>
       <Button
         variant="outlined"
         size="small"
         onClick={() => setAttackDialog(true)}
-        sx={{ borderColor: '#feca57', color: '#feca57' }}
+        sx={{ borderColor: '#feca57', color: '#feca57', fontSize: '0.7rem', py: 0.5 }}
         fullWidth
       >
         Simulate Attack

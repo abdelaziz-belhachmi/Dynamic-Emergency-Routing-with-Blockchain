@@ -213,8 +213,11 @@ function App() {
         theme="dark"
       />
       <Layout>
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', p: 2 }}>
-          <Box sx={{ flex: '1 1 600px', minWidth: 0 }}>
+        {/* Main content: Map + Security Panel side by side */}
+        <Box sx={{ display: 'flex', gap: 2, p: 2 }}>
+          {/* Left side: Map and inline panels below */}
+          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {/* City Map */}
             <CityMap
               vehicles={vehicles}
               emergencies={emergencies}
@@ -222,26 +225,38 @@ function App() {
               onSelectVehicle={setSelectedVehicle}
               onUpdatePosition={handleUpdatePosition}
             />
+            
+            {/* Inline panels under the map */}
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+              <Box sx={{ flex: '1 1 200px', minWidth: 200 }}>
+                <StatsPanel stats={stats} />
+              </Box>
+              <Box sx={{ flex: '1 1 250px', minWidth: 250 }}>
+                <VehiclePanel
+                  vehicles={vehicles}
+                  selectedVehicle={selectedVehicle}
+                  onSelectVehicle={setSelectedVehicle}
+                  onRegisterVehicle={handleRegisterVehicle}
+                />
+              </Box>
+              <Box sx={{ flex: '1 1 250px', minWidth: 250 }}>
+                <EmergencyPanel
+                  vehicles={vehicles}
+                  emergencies={emergencies}
+                  onDeclareEmergency={handleDeclareEmergency}
+                  onSimulateAttack={handleSimulateAttack}
+                />
+              </Box>
+            </Box>
           </Box>
-          <Box sx={{ flex: '0 0 350px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <StatsPanel stats={stats} />
-            <VehiclePanel
-              vehicles={vehicles}
-              selectedVehicle={selectedVehicle}
-              onSelectVehicle={setSelectedVehicle}
-              onRegisterVehicle={handleRegisterVehicle}
-            />
-            <EmergencyPanel
-              vehicles={vehicles}
-              emergencies={emergencies}
-              onDeclareEmergency={handleDeclareEmergency}
-              onSimulateAttack={handleSimulateAttack}
-            />
-          </Box>
-          <Box sx={{ flex: '0 0 350px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          
+          {/* Right side: Security Panel */}
+          <Box sx={{ flex: '0 0 380px', display: 'flex', flexDirection: 'column', gap: 2 }}>
             <SecurityPanel onAttackResult={handleSecurityAttackResult} />
           </Box>
         </Box>
+        
+        {/* Bottom sections */}
         <Box sx={{ p: 2 }}>
           <BlockchainVisualizer transactions={transactions} />
         </Box>

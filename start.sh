@@ -80,14 +80,14 @@ start_ollama() {
         done
     fi
     
-    # Check for available models (prefer lightweight qwen2, fallback to phi3)
+    # Check for available models (prefer lightweight qwen2, fallback to qwen2:0.5b)
     AVAILABLE_MODEL=""
     if ollama list 2>/dev/null | grep -q "qwen2:0.5b"; then
         AVAILABLE_MODEL="qwen2:0.5b"
     elif ollama list 2>/dev/null | grep -q "qwen2"; then
         AVAILABLE_MODEL=$(ollama list 2>/dev/null | grep "qwen2" | head -1 | awk '{print $1}')
-    elif ollama list 2>/dev/null | grep -q "phi3"; then
-        AVAILABLE_MODEL=$(ollama list 2>/dev/null | grep "phi3" | head -1 | awk '{print $1}')
+    elif ollama list 2>/dev/null | grep -q "qwen2:0.5b"; then
+        AVAILABLE_MODEL=$(ollama list 2>/dev/null | grep "qwen2:0.5b" | head -1 | awk '{print $1}')
     fi
     
     if [ -n "$AVAILABLE_MODEL" ]; then
